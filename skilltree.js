@@ -78,7 +78,7 @@
   function state(k, after, ev) {
     const level = lvl(ev, k), pre = after[k] || [];
     const missing = pre.filter(p => !DONE.includes(lvl(ev, p))), done = DONE.includes(level);
-    return { level, rank: RANK[level] || 0, done, open: !missing.length, ready: !done && pre.length > 0 && !missing.length,
+    return { level, rank: RANK[level] || 0, done, open: !missing.length, ready: !done && level !== "learning" && !missing.length,   // starting topics too
       locked: !done && level !== "learning" && missing.length > 0, pre, missing };
   }
 
@@ -233,7 +233,8 @@
 .st-panel{position:absolute;top:12px;right:12px;bottom:12px;width:min(340px,calc(100% - 24px));z-index:3;overflow:auto;border-radius:14px;padding:16px;
   background:#121626f2;border:1px solid #2f3757;color:#d5daf0;box-shadow:0 10px 30px #0008;font-size:13px;line-height:1.5}
 .st-panel.hide{display:none}
-@media (max-width:640px){.st-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%}}
+@media (max-width:640px){.st-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%}
+  .st-zoom{top:12px;bottom:auto;flex-direction:row}.st-full .st-zoom{top:calc(env(safe-area-inset-top,0px) + 58px);bottom:auto}}
 .st-x{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:8px;border:0;background:transparent;color:#8b93b5;font-size:16px;cursor:pointer}
 .st-pk{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .st-ph{font-size:18px;margin:2px 30px 6px 0;color:#fff;line-height:1.25}
@@ -252,6 +253,37 @@
 .st-btn{border-radius:10px;border:1px solid #3a4263;background:#1b2136;color:#d5daf0;padding:9px 13px;font:inherit;font-weight:600;cursor:pointer}
 .st-btn.main{background:#f5c542;border-color:#f5c542;color:#1b1500}
 .st-alone{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.st-mode{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+.st-mode button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;padding:4px 11px;cursor:pointer}
+.st-mode button.on{background:var(--fg);color:var(--bg)}
+.st-full .st-board{position:fixed;inset:0;height:100vh;height:100dvh;border-radius:0;z-index:1000}
+.st-fsx{display:none}.st-full .st-fsx{display:block;position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:4;width:40px;height:40px;border-radius:12px;border:1px solid #3a4263;background:#151a2cdd;color:#d5daf0;font-size:17px;cursor:pointer}
+.st-full .st-zoom{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+.st-full .st-fstitle{display:block}.st-fstitle{display:none;position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:12px;max-width:calc(100% - 76px);z-index:2;color:#d5daf0;font-size:13px;pointer-events:none;
+  background:#151a2ce6;border:1px solid #3a4263;border-radius:10px;padding:8px 11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-list{display:flex;flex-direction:column;gap:14px}
+.st-bare .st-fstitle{display:none}
+.st-open{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;padding:14px 16px;border:1px solid #2c3458;border-radius:18px;cursor:pointer;text-align:left;font:inherit;color:#eef1ff;
+  background:radial-gradient(circle at 18% 30%,#2a3a7a 0,transparent 55%),radial-gradient(#ffffff14 1px,transparent 1.4px) 0 0/14px 14px,linear-gradient(135deg,#0d1226,#1a2046);
+  box-shadow:0 6px 18px #0b10263d;transition:transform .15s}
+.st-open:active{transform:scale(.98)}
+.st-oart{position:relative;flex:0 0 130px;height:62px}
+.st-oart i{position:absolute;width:38px;height:38px;border-radius:50%;background:#141a30;border:2.5px solid var(--c);display:grid;place-items:center;box-shadow:0 0 10px color-mix(in srgb,var(--c) 45%,transparent);z-index:1}
+.st-oart i svg{width:21px;height:21px}
+.st-olink{position:absolute;inset:0;width:130px;height:62px}.st-olink path{fill:none;stroke:#8f9bd0;stroke-opacity:.5;stroke-width:2}
+.st-otx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.st-otx b{font-size:16px}.st-otx small{color:#b9c1e4;font-size:12.5px;line-height:1.35}
+.st-oarr{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#f5c542;color:#1b1b1b;display:grid;place-items:center;font-weight:700;font-size:17px}
+@media (prefers-reduced-motion:no-preference){.st-oarr{animation:st-nudge 2.4s ease-in-out infinite}@keyframes st-nudge{0%,70%,100%{transform:none}80%{transform:translateX(4px)}90%{transform:translateX(-1px)}}}
+.st-lgrp h5{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}.st-lgrp h5 i{width:9px;height:9px;border-radius:50%;display:inline-block}.st-lgrp h5 small{color:var(--muted);font-weight:400}
+.st-li{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer;margin-bottom:6px;min-height:48px}
+.st-li.on{border-color:var(--fg)}
+.st-li svg{width:26px;height:26px;flex:0 0 26px}
+.st-li .st-lt{flex:1;min-width:0}.st-li .st-lt small{display:block;color:var(--muted);font-size:12px}
+.st-tag{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap;border:1px solid var(--line2);color:var(--muted)}
+.st-tag.ready{color:#2f6fe0;border-color:#2f6fe0}.st-tag.lit{color:#a9661f;border-color:#a9661f}.st-tag.strong{color:#a07a00;border-color:#d4a514}.st-tag.learning{color:#2f6fe0;border-style:dashed;border-color:#2f6fe0}
+.st-ldet{position:relative;border-radius:14px;padding:16px;margin:-2px 0 10px;background:#121626;border:1px solid #2f3757;color:#d5daf0;font-size:13px;line-height:1.5}
+.st-ldet .st-pico{width:30px;height:30px;vertical-align:-7px;margin-right:8px;display:inline-block}
+body.st-noscroll{overflow:hidden}
 .st-alone button{margin:0 4px 4px 0}`;
 
   function style(doc) {
@@ -279,7 +311,7 @@
     const hue = {}; tracks.forEach((x, i) => { hue[x.id] = HUES[i % HUES.length]; });
     const trackNames = Object.fromEntries(tracks.map(x => [x.id, x.title]));
     const V = VIEWS[d.id || "tree"] = VIEWS[d.id || "tree"] || { track: tracks.some(x => x.id === d.track) ? d.track : "", cam: {}, sel: null,
-      names: d.hero && d.names !== "topic" ? "hero" : "topic" };
+      names: d.hero && d.names !== "topic" ? "hero" : "topic", mode: d.mode === "list" ? "list" : "map", full: false };
     const hero = d.hero || { schools: {}, skills: {} };
     const heroOn = () => V.names === "hero" && !!d.hero;
     const schoolOf = tr => heroOn() && hero.schools[tr] ? `${hero.schools[tr].name} · ${trackNames[tr] || tr}` : (trackNames[tr] || tr);
@@ -288,6 +320,9 @@
     const named = () => d.topics.map(t => Object.assign({}, t, { real: t.title, hero: hero.skills[t.key] || null },
       heroOn() && hero.skills[t.key] ? { title: hero.skills[t.key].name } : {}));
 
+    // a phone: the list is the page, and the map is something you open, full screen and uncluttered
+    const small = () => !!(root.matchMedia && root.matchMedia("(max-width:640px)").matches);
+    const mode = () => small() ? (V.full ? "map" : "list") : V.mode;
     function render() {
       const topics = named(), shown = pick(topics, d.after, V.track);
       const g = draw(shown, d.after, d.ev, { sel: V.sel, hue }), lay = g.lay;
@@ -299,21 +334,68 @@
       };
       const ready = readyNext(V.track ? all.filter(t => t.track === V.track) : all, d.after, d.ev, 6);
       const by = Object.fromEntries(all.map(t => [t.key, t]));
-      el.innerHTML = `<div class="st-hud"><span><span class="st-big">${litN}</span> of ${all.length} topics lit</span><span><span class="st-big">${readyN}</span> ready to take</span>${d.hero ? `<span class="st-names" role="group" aria-label="Names"><button data-stnames="hero" class="${heroOn() ? "on" : ""}">Hero names</button><button data-stnames="topic" class="${heroOn() ? "" : "on"}">Topic names</button></span>` : ""}${ready.length ? `<span class="meta">Next: ${ready.map(k => `<a href="#" data-stsel="${esc(k)}">${esc(by[k].title)}</a>`).join(", ")}</span>` : ""}</div>` +
+      const ico = t => { const i = root.SkillIcons && root.SkillIcons.ICONS[t.key];
+        return i ? `<svg viewBox="0 0 512 512" aria-hidden="true" style="fill:${hue[t.track] || "currentColor"}"><path d="${i.d}"/></svg>` : `<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="${hue[t.track] || "#888"}"/></svg>`; };
+      function openHtml(shown) {          // the way into the map on a phone: a card that looks like a piece of it
+        const lay0 = layout(shown, d.after), first = lay0.nodes.slice().sort((a, b) => a.col - b.col || a.row - b.row);
+        const pickT = [...ready.filter(k => shown.some(x => x.key === k)).map(k => by[k]), ...first.map(n => by[n.key])]
+          .filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 4);
+        const where = V.track ? (heroOn() && hero.schools[V.track] ? hero.schools[V.track].name : trackNames[V.track] || "") : "";
+        return `<button class="st-open" data-stfull="1" aria-label="Open the skill map, full screen"><span class="st-oart" aria-hidden="true">${
+          pickT.map((x, i) => `<i style="--c:${hue[x.track] || "#8aa"};left:${i * 30}px;top:${i % 2 ? 22 : 4}px">${ico(x)}</i>`).join("")}<svg class="st-olink" viewBox="0 0 120 60"><path d="M18 22 C 32 22, 34 40, 48 40 S 64 22, 78 22 S 94 40, 108 40"/></svg></span>` +
+          `<span class="st-otx"><b>Open the skill map</b><small>${shown.length} topics${where ? " in " + esc(where) : ""} and how they lead into each other</small></span><span class="st-oarr" aria-hidden="true">→</span></button>`;
+      }
+      function listHtml(shown, all) {     // every topic as a tappable row, by branch, the order the tree reads in
+        const lay0 = layout(shown, d.after), order = new Map(lay0.nodes.map(n => [n.key, n.col * 1000 + n.row]));
+        const groups = (V.track ? tracks.filter(x => x.id === V.track) : tracks).map(x => [x, shown.filter(t => t.track === x.id)
+          .sort((a, b) => (order.get(a.key) ?? 1e9) - (order.get(b.key) ?? 1e9))]).filter(([, ts]) => ts.length);
+        const tag = k => { const s = state(k, d.after, d.ev), lv = lvl(d.ev, k);
+          return s.done ? (lv === "strong" ? `<span class="st-tag strong">Gold</span>` : `<span class="st-tag lit">Lit</span>`)
+            : lv === "learning" ? `<span class="st-tag learning">Learning</span>` : s.ready ? `<span class="st-tag ready">Ready</span>` : `<span class="st-tag">Locked</span>`; };
+        return `<div class="st-list">${groups.map(([x, ts]) => `<div class="st-lgrp"><h5><i style="background:${hue[x.id]}"></i>${esc(heroOn() && hero.schools[x.id] ? hero.schools[x.id].name : x.title)} <small>${ts.filter(t => DONE.includes(lvl(d.ev, t.key))).length} of ${ts.length} lit</small></h5>` +
+          ts.map(t => `<button class="st-li${V.sel === t.key ? " on" : ""}" data-stsel="${esc(t.key)}" data-stli="${esc(t.key)}" aria-expanded="${V.sel === t.key}">${ico(t)}<span class="st-lt">${esc(t.title)}<small>${esc(heroOn() && t.hero ? t.real : labels[lvl(d.ev, t.key)])}</small></span>${tag(t.key)}</button>` +
+            (V.sel === t.key ? `<div class="st-ldet">${detail(t.key, all, d.after, d.ev, dd)}</div>` : "")).join("") + `</div>`).join("")}</div>`;
+      }
+      const modeSw = small() ? "" : `<span class="st-mode" role="group" aria-label="View"><button data-stmode="map" class="${V.mode === "map" ? "on" : ""}">Map</button><button data-stmode="list" class="${V.mode === "list" ? "on" : ""}">List</button></span>`;
+      const M = mode(), bare = small() && V.full;      // full screen on a phone: only the close button over the map
+      el.classList.toggle("st-full", V.full && M === "map");
+      el.classList.toggle("st-bare", bare);
+      if (el.ownerDocument && el.ownerDocument.body) el.ownerDocument.body.classList.toggle("st-noscroll", V.full && M === "map");
+      el.innerHTML = `<div class="st-hud">${modeSw}<span><span class="st-big">${litN}</span> of ${all.length} topics lit</span><span><span class="st-big">${readyN}</span> ready to take</span>${d.hero ? `<span class="st-names" role="group" aria-label="Names"><button data-stnames="hero" class="${heroOn() ? "on" : ""}">Hero names</button><button data-stnames="topic" class="${heroOn() ? "" : "on"}">Topic names</button></span>` : ""}${ready.length ? `<span class="meta">Next: ${ready.map(k => `<a href="#" data-stsel="${esc(k)}">${esc(by[k].title)}</a>`).join(", ")}</span>` : ""}</div>` +
         `<div class="st-tabs" role="tablist" aria-label="Branch">${tab("", "All branches", "", all.map(t => t.key))}${tracks.map(x => tab(x.id, heroOn() && hero.schools[x.id] ? hero.schools[x.id].name : x.title, hue[x.id], all.filter(t => t.track === x.id).map(t => t.key))).join("")}</div>` +
-        `<div class="st-board" tabindex="-1"><svg xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Skill tree"><defs><pattern id="st-dot" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="st-dots" cx="2" cy="2" r="1.2"/></pattern></defs><g class="st-cam"><rect x="-4000" y="-4000" width="8000" height="8000" fill="url(#st-dot)"/>${g.svg}</g></svg>` +
-        `<div class="st-zoom"><button data-stz="in" aria-label="Zoom in">+</button><button data-stz="out" aria-label="Zoom out">−</button><button data-stz="fit" aria-label="Fit the whole tree">⤢</button></div>` +
-        `<div class="st-panel hide" role="dialog" aria-label="Topic"></div></div>` +
+        (M === "list" ? (small() ? openHtml(shown) : "") + listHtml(shown, all) :
+        `<div class="st-board" tabindex="-1"><button class="st-fsx" data-stfull="0" aria-label="Close full screen">✕</button><div class="st-fstitle">${esc(V.track ? (heroOn() && hero.schools[V.track] ? hero.schools[V.track].name : trackNames[V.track] || "") : "All branches")} · pinch to zoom, tap a topic</div><svg xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Skill tree"><defs><pattern id="st-dot" width="28" height="28" patternUnits="userSpaceOnUse"><circle class="st-dots" cx="2" cy="2" r="1.2"/></pattern></defs><g class="st-cam"><rect x="-4000" y="-4000" width="8000" height="8000" fill="url(#st-dot)"/>${g.svg}</g></svg>` +
+        (bare ? "" : `<div class="st-zoom"><button data-stz="in" aria-label="Zoom in">+</button><button data-stz="out" aria-label="Zoom out">−</button><button data-stz="fit" aria-label="Fit the whole tree">⤢</button>${V.full ? "" : `<button data-stfull="1" aria-label="Full screen">⛶</button>`}</div>`) +
+        `<div class="st-panel hide" role="dialog" aria-label="Topic"></div></div>`) +
         `<div class="st-legend"><span><i></i>Locked</span><span><i class="open"></i>Ready to take</span><span><i class="learn"></i>Learning</span><span><i class="lit"></i>Lit: bronze, then silver</span><span><i class="gold"></i>Strong (gold)</span><span>●●○○ rank, 1-4</span></div>` +
         (root.SkillIcons ? `<div class="st-credit">${esc(root.SkillIcons.credit())} (<a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">licence</a>)</div>` : "") +
         (lay.alone.length ? `<p class="st-alone">On their own (nothing before or after them): ${lay.alone.map(k => `<button class="chip" data-stsel="${esc(k)}">${esc(by[k].title)} · ${esc(labels[lvl(d.ev, k)])}</button>`).join("")}</p>` : "");
+      el.onclick = click;
+      if (M === "list") {           // the list: no camera; bring the chosen topic into view
+        const li = V.sel && el.querySelector(`[data-stli="${CSS_ESC(V.sel)}"]`);
+        if (li && V.centre && li.scrollIntoView) li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        V.centre = null; return;
+      }
       const board = el.querySelector(".st-board"), cam = el.querySelector(".st-cam"), panel = el.querySelector(".st-panel");
       const W = () => board.clientWidth || 800, H = () => board.clientHeight || 500;
       const key = V.track || "*";
-      const apply = () => { const c = V.cam[key]; cam.setAttribute("transform", `translate(${c.x},${c.y}) scale(${c.k})`); };
+      // on a phone the controls sit along the top: keep that strip clear of topics (it can still be scrolled under)
+      const TOP = () => bare ? 58 : W() <= 640 ? 60 : 0;
+      const fitK = () => Math.max(.3, Math.min(1.2, (W() - 40) / lay.width, (H() - 40 - TOP()) / lay.height));
+      const kMin = () => Math.min(.85, fitK() * .85), kMax = 2.2;
+      // the tree can't be dragged away: at most a margin of empty board past its edges (centred when it all fits)
+      const clamp = c => {
+        c.k = Math.max(kMin(), Math.min(kMax, c.k));
+        const pad = Math.min(80, Math.min(W(), H()) * .25);
+        for (const [ax, size, view] of [["x", lay.width, W()], ["y", lay.height, H()]]) {
+          const top = ax === "y" ? TOP() : 0, span = size * c.k, lo = view - span - pad, hi = pad + top;
+          c[ax] = lo <= hi ? Math.max(lo, Math.min(hi, c[ax])) : Math.max(hi, Math.min(lo, c[ax]));
+        }
+      };
+      const apply = () => { const c = V.cam[key]; clamp(c); cam.setAttribute("transform", `translate(${c.x},${c.y}) scale(${c.k})`); };
       const fit = () => {
-        const k = Math.max(.3, Math.min(1.2, (W() - 40) / lay.width, (H() - 40) / lay.height));
-        V.cam[key] = { k, x: (W() - lay.width * k) / 2, y: (H() - lay.height * k) / 2 }; apply();
+        const k = fitK();
+        V.cam[key] = { k, x: (W() - lay.width * k) / 2, y: TOP() + (H() - TOP() - lay.height * k) / 2 }; apply();
       };
       const start = () => {      // first look: readable size, showing where you are (lit and ready topics), not a speck
         const k0 = Math.min(1.2, (W() - 40) / lay.width, (H() - 40) / lay.height);
@@ -321,7 +403,8 @@
         const k = .85, focus = lay.nodes.filter(n => { const s = state(n.key, d.after, d.ev); return s.done || s.ready || s.level === "learning"; });
         const ys = (focus.length ? focus : lay.nodes).map(n => n.y), xs = (focus.length ? focus : lay.nodes).map(n => n.x);
         const cy = (Math.min(...ys) + Math.max(...ys)) / 2, x0 = Math.max(0, Math.min(...xs) - 90);
-        V.cam[key] = { k, x: 20 - x0 * k, y: H() / 2 - cy * k }; apply();
+        const y0 = Math.min(...ys);     // centred on them, but never with the first one tucked under the controls
+        V.cam[key] = { k, x: 20 - x0 * k, y: Math.max(TOP() + (H() - TOP()) / 2 - cy * k, TOP() + R + 24 - y0 * k) }; apply();
       };
       if (V.cam[key]) apply(); else start();
       if (V.centre) {          // bring a chosen topic into view, clear of the panel
@@ -330,7 +413,7 @@
         V.centre = null;
       }
       const zoomAt = (f, px, py) => {
-        const c = V.cam[key], k = Math.max(.3, Math.min(2.2, c.k * f));
+        const c = V.cam[key], k = Math.max(kMin(), Math.min(kMax, c.k * f));
         c.x = px - (px - c.x) * (k / c.k); c.y = py - (py - c.y) * (k / c.k); c.k = k; apply();
       };
       const showPanel = () => {
@@ -340,9 +423,9 @@
       showPanel();
       const select = (k, centre) => { go(k, centre); };
       // dragging, pinching and tapping
-      const pts = new Map(); let moved = 0, pinch = null, downNode = null;
+      const pts = new Map(); let moved = 0, pinch = null, downNode = null, lastTap = 0;
       board.onpointerdown = e => {
-        if (e.target.closest(".st-panel,.st-zoom")) return;
+        if (e.target.closest(".st-panel,.st-zoom,.st-fsx")) return;
         try { board.setPointerCapture(e.pointerId); } catch (x) { /* a synthetic or finished pointer */ }
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0;
         downNode = e.target.closest && e.target.closest("g[data-node]");
@@ -364,6 +447,10 @@
         pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
         if (!pts.size) board.classList.remove("drag");
         if (!pts.size && moved < 6 && downNode) { const k = downNode.getAttribute("data-node"); select(V.sel === k ? null : k, false); }
+        else if (!pts.size && moved < 6 && !downNode) {     // double-tap empty board: zoom in there
+          const now = Date.now(), r = board.getBoundingClientRect();
+          if (now - lastTap < 320) { zoomAt(1.6, e.clientX - r.left, e.clientY - r.top); lastTap = 0; } else lastTap = now;
+        }
         downNode = null;
       };
       board.onpointerup = up; board.onpointercancel = up;
@@ -372,6 +459,7 @@
         const g0 = e.target.closest && e.target.closest("g[data-node]");
         if (g0 && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(g0.getAttribute("data-node"), true); return; }
         if (e.key === "Escape" && V.sel) { select(null); return; }
+        if (e.key === "Escape" && V.full) { V.full = false; render(); return; }
         if (g0 && /^Arrow/.test(e.key)) {     // move between nodes: left/right along the tree, up/down in the column
           e.preventDefault();
           const n = lay.nodes.find(x => x.key === g0.getAttribute("data-node"));
@@ -381,19 +469,27 @@
           const t2 = cand[0] && el.querySelector(`g[data-node="${CSS_ESC(cand[0].key)}"]`); if (t2) t2.focus();
         }
       };
-      el.onclick = e => {
+      zoomFn = (v) => { if (v === "fit") fit(); else zoomAt(v === "in" ? 1.25 : .8, W() / 2, H() / 2); };
+    }
+    let zoomFn = null;
+    function click(e) {
+      {
         const z = e.target.closest("[data-stz]");
-        if (z) { const v = z.dataset.stz; if (v === "fit") fit(); else zoomAt(v === "in" ? 1.25 : .8, W() / 2, H() / 2); return; }
+        if (z) { if (zoomFn) zoomFn(z.dataset.stz); return; }
+        const fs = e.target.closest("[data-stfull]");
+        if (fs) { V.full = fs.dataset.stfull === "1"; if (V.full && small()) V.sel = null; delete V.cam[V.track || "*"]; render(); return; }   // a fresh view for the new size
+        const md = e.target.closest("[data-stmode]");
+        if (md) { V.mode = md.dataset.stmode; V.full = false; if (h.onMode) h.onMode(V.mode); render(); return; }
         const tr = e.target.closest("[data-treetrack]");
         if (tr) { V.track = tr.dataset.treetrack; V.sel = null; if (h.onTrack) h.onTrack(V.track); render(); return; }
         const nm = e.target.closest("[data-stnames]");
         if (nm) { V.names = nm.dataset.stnames; if (h.onNames) h.onNames(V.names); render(); return; }
         const s = e.target.closest("[data-stsel]");
-        if (s) { e.preventDefault(); select(s.dataset.stsel, true); return; }
-        if (e.target.closest("[data-stclose]")) { select(null); return; }
+        if (s) { e.preventDefault(); const k = s.dataset.stsel; go(mode() === "list" && V.sel === k ? null : k, true); return; }
+        if (e.target.closest("[data-stclose]")) { go(null); return; }
         const t = e.target.closest("[data-sttrain]"); if (t && h.onTrain) { h.onTrain(t.dataset.sttrain); return; }
         const a = e.target.closest("[data-statt]"); if (a && h.onAttempt) h.onAttempt(a.dataset.statt);
-      };
+      }
     }
     function go(k, centre) {
       V.sel = k || null;

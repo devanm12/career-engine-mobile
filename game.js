@@ -317,8 +317,51 @@
 @keyframes hr-visor{0%,100%{opacity:.18}50%{opacity:.42}}
 @keyframes hr-hop{0%{transform:scale(1.06,.92)}35%{transform:translateY(-8px) scale(.97,1.03)}70%{transform:translateY(0) scale(1.05,.94)}100%{transform:none}}
 @keyframes hr-shadhop{0%{transform:scaleX(1.05)}35%{transform:scaleX(.7);opacity:.05}70%{transform:scaleX(1.06)}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.hr *,.hr.hr-hop .hr-all,.hr.hr-hop .hr-shadow{animation:none!important}.hr .hr-spark{opacity:0}}`;
-  function heroSvg(ageId, size) {
+.hr .hr-sweat,.hr .hr-road,.hr .hr-burst,.hr .hr-lvltxt{opacity:0}
+/* now and then (idle), or when tapped: look around, wave, stretch */
+.hr.hr-look .hr-lookg{animation:hr-look 2.4s ease-in-out}
+.hr.hr-wave .hr-rarm{animation:hr-wave 1.8s ease-in-out;transform-origin:89px 86px}
+.hr.hr-stretch .hr-up{animation:hr-stretch 1.7s ease-in-out;transform-origin:60px 112px}
+.hr.hr-stretch .hr-rarm{animation:hr-reach 1.7s ease-in-out;transform-origin:89px 86px}
+/* while you study with no destination: practising strikes with the staff, a bead of sweat */
+.hr.hr-train .hr-staff{animation:hr-strike 1.2s cubic-bezier(.5,0,.3,1) infinite;transform-origin:31px 86px}
+.hr.hr-train .hr-up{animation:hr-breath 1.2s ease-in-out infinite}
+.hr.hr-train .hr-sweat{animation:hr-sweat 2.4s ease-in infinite}
+/* while you study with a destination: out on the expedition, marching, the road going by */
+.hr.hr-away .hr-legl{animation:hr-step .8s ease-in-out infinite;transform-origin:46px 106px}
+.hr.hr-away .hr-legr{animation:hr-step .8s ease-in-out infinite reverse;transform-origin:73px 106px}
+.hr.hr-away .hr-all{animation:hr-march .4s ease-in-out infinite alternate}
+.hr.hr-away .hr-staff{animation:hr-sway 1.6s ease-in-out infinite;transform-origin:24px 128px}
+.hr.hr-away .hr-road{opacity:.5;animation:hr-road .8s linear infinite}
+/* a new level: a big jump, gold rays and a word */
+.hr.hr-lvl .hr-all{animation:hr-jump 1.1s cubic-bezier(.3,.7,.4,1);transform-origin:60px 130px}
+.hr.hr-lvl .hr-burst{animation:hr-burst 1.8s ease-out;transform-origin:60px 62px}
+.hr.hr-lvl .hr-lvltxt{animation:hr-lvltxt 2.6s ease-out}
+@keyframes hr-look{0%,100%{transform:translateX(0)}18%,40%{transform:translateX(-4px)}58%,82%{transform:translateX(4px)}}
+@keyframes hr-wave{0%,100%{transform:rotate(0)}18%{transform:rotate(-146deg)}34%{transform:rotate(-120deg)}50%{transform:rotate(-148deg)}66%{transform:rotate(-120deg)}82%{transform:rotate(-142deg)}}
+@keyframes hr-stretch{0%,100%{transform:none}40%,60%{transform:translateY(-3px) scale(1.03,1.07)}}
+@keyframes hr-reach{0%,100%{transform:none}40%,60%{transform:rotate(-160deg)}}
+@keyframes hr-strike{0%,100%{transform:rotate(0)}35%{transform:rotate(-20deg)}48%{transform:rotate(16deg)}62%{transform:rotate(10deg)}}
+@keyframes hr-sweat{0%{opacity:0;transform:translateY(0)}15%{opacity:.85}70%{opacity:.85}100%{opacity:0;transform:translateY(10px)}}
+@keyframes hr-step{0%,100%{transform:rotate(14deg)}50%{transform:rotate(-14deg)}}
+@keyframes hr-march{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+@keyframes hr-road{from{stroke-dashoffset:0}to{stroke-dashoffset:24}}
+@keyframes hr-jump{0%{transform:scale(1.04,.95)}30%{transform:translateY(-22px) scale(.98,1.03)}55%{transform:translateY(-22px) rotate(-4deg)}80%{transform:translateY(0) scale(1.03,.96)}100%{transform:none}}
+@keyframes hr-burst{0%{opacity:0;transform:scale(.4) rotate(0)}25%{opacity:.95}100%{opacity:0;transform:scale(1.25) rotate(25deg)}}
+@keyframes hr-lvltxt{0%{opacity:0;transform:translateY(8px)}20%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.hr *,.hr.hr-hop .hr-all,.hr.hr-hop .hr-shadow{animation:none!important}.hr .hr-spark{opacity:0}.hr.hr-away .hr-road{opacity:0}}`;
+  /* opts: mood "train" (studying, no destination) or "away" (studying, out on an expedition); level, to celebrate a new
+     one the first time the hero is shown after it */
+  const LVL_KEY = "eonova.hero.level";
+  function heroSvg(ageId, size, opts) {
+    opts = opts || {};
+    let react = "";
+    if (opts.level) try {
+      const last = +(localStorage.getItem(LVL_KEY) || 0);
+      if (last && opts.level > last) react = " hr-lvl";
+      if (opts.level !== last) localStorage.setItem(LVL_KEY, String(opts.level));
+    } catch (e) { /* no storage: no celebration */ }
+    const mood = opts.mood === "train" ? " hr-train" : opts.mood === "away" ? " hr-away" : "";
     const [body, helm, trim] = COLORS[ageId] || COLORS.wanderer, s = size || 160;
     const glow = ageId === "arcane" || ageId === "star", skin = ageId === "wanderer" ? "#e9dcc6" : ageId === "star" ? trim : "#eef0f3",
       star = ageId === "star", face = star ? "#141c2a" : ageId === "wanderer" ? "#e9dcc6" : "#eef0f3", eye = star ? helm : "#2a2a2a";
@@ -328,37 +371,57 @@
     const drone = ageId !== "star" ? "" : `<g class="hr-drone"><rect x="97" y="16" width="14" height="7" rx="3.5" fill="${trim}"/>` +
       `<circle cx="104" cy="19.5" r="2" fill="${helm}"/><line x1="99" y1="16" x2="97" y2="13" stroke="${trim}" stroke-width="1.2"/>` +
       `<line x1="109" y1="16" x2="111" y2="13" stroke="${trim}" stroke-width="1.2"/></g>`;
-    return `<svg class="hr" viewBox="0 0 120 140" width="${s}" height="${Math.round(s * 140 / 120)}" role="img" aria-label="Your hero"><style>${HERO_CSS}</style>
+    const rays = Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, c = Math.cos(a), s2 = Math.sin(a);
+      return `<line x1="${(60 + c * 50).toFixed(1)}" y1="${(62 + s2 * 50).toFixed(1)}" x2="${(60 + c * 64).toFixed(1)}" y2="${(62 + s2 * 64).toFixed(1)}"/>`; }).join("");
+    return `<svg class="hr${mood}${react}" viewBox="0 0 120 140" width="${s}" height="${Math.round(s * 140 / 120)}" role="img" aria-label="Your hero"><style>${HERO_CSS}</style>
       ${glow ? `<circle class="hr-glow" cx="60" cy="70" r="56" fill="${helm}" opacity=".12"/>` : ""}
+      <g class="hr-burst" stroke="#d9a400" stroke-width="3" stroke-linecap="round">${rays}</g>
+      <line class="hr-road" x1="12" y1="137" x2="108" y2="137" stroke="${trim}" stroke-width="2" stroke-linecap="round" stroke-dasharray="10 14"/>
       <ellipse class="hr-shadow" cx="60" cy="132" rx="34" ry="5" fill="#000" opacity=".12"/>
       <g class="hr-all">
       <g class="hr-staff"><line x1="22" y1="30" x2="26" y2="130" stroke="${trim}" stroke-width="4" stroke-linecap="round"/>
       ${ageId !== "wanderer" ? `<path d="M17 30.2 L21.3 12 L27 29.8 Z" fill="${ageId === "star" ? helm : "#8d96a3"}"/>` : ""}
       <line x1="31" y1="86" x2="25.5" y2="96" stroke="${body}" stroke-width="7" stroke-linecap="round"/>
       <circle cx="25" cy="97" r="4.6" fill="${skin}"/></g>
-      <rect x="40" y="104" width="13" height="24" rx="5" fill="${trim}"/><rect x="67" y="104" width="13" height="24" rx="5" fill="${trim}"/>
+      <g class="hr-legl"><rect x="40" y="104" width="13" height="24" rx="5" fill="${trim}"/></g><g class="hr-legr"><rect x="67" y="104" width="13" height="24" rx="5" fill="${trim}"/></g>
       <g class="hr-up">
       <path d="M34 74 Q60 64 86 74 L90 110 Q60 118 30 110 Z" fill="${body}"/>
       <rect x="34" y="96" width="52" height="6" rx="3" fill="${trim}" opacity=".8"/>
-      <line x1="89" y1="86" x2="93" y2="101" stroke="${body}" stroke-width="7" stroke-linecap="round"/><circle cx="93.5" cy="103" r="4.6" fill="${skin}"/>
+      <g class="hr-rarm"><line x1="89" y1="86" x2="93" y2="101" stroke="${body}" stroke-width="7" stroke-linecap="round"/><circle cx="93.5" cy="103" r="4.6" fill="${skin}"/></g>
       <circle cx="31" cy="84" r="8" fill="${body}"/><circle cx="89" cy="84" r="8" fill="${body}"/>
       <g class="hr-head">
       <path d="M26 46 Q26 10 60 10 Q94 10 94 46 L94 62 Q94 74 82 74 L38 74 Q26 74 26 62 Z" fill="${helm}"/>
       <rect x="36" y="34" width="48" height="32" rx="6" fill="${face}"/>
-      <g class="hr-eyes" style="${blink}"><ellipse cx="51" cy="50" rx="3" ry="6" fill="${eye}"/><ellipse cx="69" cy="50" rx="3" ry="6" fill="${eye}"/></g>
+      <g class="hr-lookg"><g class="hr-eyes" style="${blink}"><ellipse cx="51" cy="50" rx="3" ry="6" fill="${eye}"/><ellipse cx="69" cy="50" rx="3" ry="6" fill="${eye}"/></g></g>
+      <path class="hr-sweat" d="M97 38 q3 5 0 7 q-3 -2 0 -7z" fill="#7cc4f2"/>
       ${star ? `<ellipse cx="51" cy="50" rx="6" ry="9" fill="${helm}" opacity=".18"/><ellipse cx="69" cy="50" rx="6" ry="9" fill="${helm}" opacity=".18"/><path class="hr-visor" d="M41 37 L50 37 L42 47 L39 47 Q39 39 41 37 Z" fill="#fff" opacity=".35"/>` : ""}
       </g></g></g>
       ${sparks}${drone}
+      <text class="hr-lvltxt" x="60" y="2" text-anchor="middle" font-size="12" font-weight="800" fill="#d9a400" stroke="#fff" stroke-width=".6" paint-order="stroke" font-family="system-ui,sans-serif">LEVEL UP!</text>
     </svg>`;
   }
-  /* tap the big hero on the Hero page: a little hop */
+  /* the big hero on the Hero page: tap it for a move (hop, wave, stretch, look around); left alone, it does one now and
+     then by itself. Not while it's busy (training, out on an expedition, celebrating) or when the device asks for less motion. */
+  const MOVES = { "hr-hop": 600, "hr-wave": 1850, "hr-stretch": 1750, "hr-look": 2450 };
+  function heroMove(svg, cls) {
+    if (!svg || /hr-(train|away|lvl)\b/.test(svg.getAttribute("class"))) return;
+    for (const k in MOVES) svg.classList.remove(k);
+    void svg.getBoundingClientRect(); svg.classList.add(cls);
+    setTimeout(() => svg.classList.remove(cls), MOVES[cls]);
+  }
   if (typeof document !== "undefined" && document.addEventListener) {
+    const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.addEventListener("click", ev => {
       const svg = ev.target && ev.target.closest && ev.target.closest(".hero-art svg.hr");
       if (!svg) return;
-      svg.classList.remove("hr-hop"); void svg.getBoundingClientRect(); svg.classList.add("hr-hop");
-      setTimeout(() => svg.classList.remove("hr-hop"), 600);
+      const k = Object.keys(MOVES); heroMove(svg, Math.random() < .4 ? "hr-hop" : k[1 + Math.floor(Math.random() * 3)]);
     });
+    setInterval(() => {
+      for (const svg of document.querySelectorAll("svg.hr.hr-lvl")) svg.classList.remove("hr-lvl");   // the celebration is over
+      if (document.hidden || calm()) return;
+      for (const svg of document.querySelectorAll(".hero-art svg.hr"))
+        if (Math.random() < .45) heroMove(svg, ["hr-look", "hr-look", "hr-wave", "hr-stretch", "hr-hop"][Math.floor(Math.random() * 5)]);
+    }, 7000);
   }
 
 

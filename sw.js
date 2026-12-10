@@ -1,6 +1,6 @@
 // Eonova phone app: keeps the app's own files on the phone so it opens offline. Your data isn't cached here
 // (the page keeps the last loaded list itself); requests to Supabase always go to the network.
-const CACHE = "career-engine-v20";
+const CACHE = "career-engine-v30";
 const FILES = ["./", "./index.html", "./today.js", "./game.js", "./library.js", "./reminders.js", "./jobsearch.js", "./skilltree.js", "./skillicons.js", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./icon-32.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

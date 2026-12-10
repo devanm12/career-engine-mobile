@@ -66,6 +66,10 @@ textarea.in{min-height:88px;resize:vertical}
 .search .in{padding-left:38px}
 .search svg{position:absolute;left:12px;top:12px;width:20px;height:20px;color:var(--muted)}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}
+/* the refresh icon turns while a sync runs (a soft pulse instead when the device asks for less motion) */
+.iconbtn.spin svg{animation:rfspin .9s linear infinite}@keyframes rfspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.iconbtn.spin svg{animation:rfpulse 1.2s ease-in-out infinite}@keyframes rfpulse{50%{opacity:.35}}}
+.chip.tree{border-color:var(--accent,#4353e0);color:var(--accent,#4353e0);font-weight:600}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:14px;color:var(--muted);min-height:36px}
 .chip b{font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
@@ -107,6 +111,7 @@ textarea.in{min-height:88px;resize:vertical}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:38px;font-size:14px}
 .seg button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg.hv button{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:7px 10px;font-size:12.5px;min-width:60px;flex:1 1 0;border-radius:12px}.seg.hv .gi{width:21px;height:21px}
 .desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55;max-height:280px;overflow:hidden;position:relative}
 .desc.full{max-height:none}
 .iv{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
@@ -143,7 +148,7 @@ textarea.in{min-height:88px;resize:vertical}
 .hero-art{display:flex;justify-content:center;background:linear-gradient(#f3ead9,#e3d4b6);border-radius:var(--r);padding:14px;margin-bottom:12px}
 :root[data-theme=dark] .hero-art{background:linear-gradient(#2c2820,#1e1b16)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero-art{background:linear-gradient(#2c2820,#1e1b16)}}
-.stat{display:grid;grid-template-columns:84px 1fr 30px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.stat{display:grid;grid-template-columns:108px 1fr 30px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
 .stat .xpbar{margin:0}
 .lf{display:flex;flex-direction:column;gap:3px;margin:0 0 10px}.lf>span{font-size:13px;color:var(--muted);font-weight:600}
 .rd-bar{position:relative;height:12px;border-radius:4px;background:var(--line);margin-top:4px}.rd-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#4f7fd1}
@@ -164,6 +169,35 @@ textarea.in{min-height:88px;resize:vertical}
 .err{color:var(--bad);font-size:14px;margin:8px 0}
 @media (min-width:700px){main,.auth{max-width:680px;margin:0 auto}}
 @media (min-width:1000px){main{max-width:920px}}
+
+/* No accidental text selection when dragging or long-pressing the interface (buttons, cards, tabs, the skill tree);
+   selection stays on where reading or copying makes sense: what you type, descriptions, notes, answers, logs. */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+a{-webkit-touch-callout:default}
+input,textarea,select,[contenteditable],.desc,.note,.mnote,.answer,.psum-txt,pre,code,.selectable,#jtOut,.st-pwhy,.st-preal,.st-pflav{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+
+/* game pictures (game-icons.net, in skillicons.js). The app's own colours: the text colour on the chip grey; the game's
+   gold (as the XP bar and coins) when it's yours, worn, current or won; muted when locked; the app's red for bosses. */
+.gi{width:1.05em;height:1.05em;fill:currentColor;vertical-align:-.17em;flex:0 0 auto}
+.gt{display:inline-grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:var(--surface2);color:var(--fg)}
+.gt .gi{width:23px;height:23px;vertical-align:0}
+.gt.sm{width:28px;height:28px;flex-basis:28px;border-radius:8px}.gt.sm .gi{width:17px;height:17px}
+.gt.lg{width:52px;height:52px;flex-basis:52px;border-radius:14px}.gt.lg .gi{width:32px;height:32px}
+.gt.gold{background:color-mix(in srgb,#d9a400 20%,transparent);color:#b8860b}
+.gt.off{color:var(--muted);opacity:.55}
+.gt.boss{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}
+.gh{display:flex;align-items:center;gap:10px}
+.empty .gt{display:grid;margin:0 auto 12px}
+.coin-i{color:#d9a400}
+
+/* work-screen icons (skillicons.js ui/decorate): line icons in the muted text colour, so they guide without shouting */
+.card>h3>svg.ui,.card>h4>svg.ui{width:17px;height:17px;margin-right:7px;vertical-align:-3px;color:var(--muted);flex:0 0 auto}
+.empty>svg.ui.big{display:block;width:34px;height:34px;margin:0 auto 10px;color:var(--muted);opacity:.85}
+nav .tab>svg.ui{width:16px;height:16px;margin-right:6px;vertical-align:-3px;opacity:.75}
+nav .tab.on>svg.ui{opacity:1}
+.menu .mi>svg.ui{width:16px;height:16px;margin-right:8px;vertical-align:-3px;color:var(--muted)}
+
+.hero-art{flex-direction:column;align-items:center;justify-content:flex-end}.hero-art .hero-mood{text-align:center;margin:4px 0 0;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -294,7 +328,7 @@ function render(){const app=$("app");
   if(!session){app.innerHTML=signInHtml();bindSignIn();return}
   const keepScroll=openJob||openTrack||openPrep?null:scrollY;
   app.innerHTML=`<header class="top"><div class="row"><h1>${{today:"Today",jobs:"Jobs",study:"Study",hero:"Hero"}[tab]||"More"}</h1>
-      <button class="iconbtn" id="refresh" aria-label="Refresh">${ICON.sync}${loading?'<span class="meta">…</span>':""}</button></div></header>
+      <button class="iconbtn${loading?" spin":""}" id="refresh" aria-label="${loading?"Refreshing":"Refresh"}"${loading?' aria-busy="true"':""}>${ICON.sync}</button></div></header>
     <main id="main">${loadError?`<div class="banner">${esc(loadError)}</div>`:""}${tab==="today"?todayHtml():tab==="hero"?heroHtml():tab==="jobs"?jobsHtml():tab==="study"?studyHtml():moreHtml()}</main>
     <nav class="tabs" aria-label="Sections">${[["today","Today"],["jobs","Jobs"],["study","Study"]].concat(D.meta&&D.meta.prep&&gameOn()?[["hero","Hero"]]:[]).concat([["more","More"]]).map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}"${tab===k?' aria-current="page"':""}>${ICON[k]}${l}</button>`).join("")}</nav>
     ${openJob?jobSheet():""}${openTrack?trackSheet():""}${openPrep?prepSheet():""}`;
@@ -400,7 +434,7 @@ async function loadDesc(id){if(descCache[id]!==undefined)return;try{const r=awai
 
 /* study */
 function studyHtml(){const st=(D.meta||{}).study;if(!st)return `<div class="empty"><b>No study data yet</b>It arrives with the PC's next sync.</div>`;
-  const seg=`<div class="chips" role="group" aria-label="Study views">${[["tracks","Tracks"],["problems","Problems"],["companies","Company prep"]].concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}${D.meta.prep&&gameOn()?`<button class="chip" id="goTree">Skill tree →</button>`:""}</div>`;
+  const seg=`<div class="chips" role="group" aria-label="Study views">${D.meta.prep&&gameOn()?`<button class="chip tree" id="goTree">Skill tree →</button>`:""}${[["tracks","Tracks"],["problems","Problems"],["companies","Company prep"]].concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}</div>`;
   const lib={readiness:readinessP,questions:questionsP,projects:projectsP,stories:storiesP,interviews:interviewsP,library:libraryP}[studyView];if(lib)return seg+lib();
   return seg+(studyView==="problems"?problemsHtml(st):studyView==="companies"?companiesHtml(st):tracksHtml(st))}
 function trackProgress(t,p,st){let ids=t.topics.flatMap(x=>x.items.map(i=>i.item));
@@ -660,24 +694,30 @@ function gameState(P){P=P||prepData();if(!P)return null;const a=P.aims.find(x=>x
     setTimeout(()=>toast(`Your hero is back from ${pl.title}: +${last.coins} coins${last.find?", and a rare find!":""}`),0)}
   return g}
 function heroCardP(){if(!gameOn())return "";const g=gameState();if(!g)return "";const p=Math.round(100*(g.xp-g.levelXp)/Math.max(1,g.nextXp-g.levelXp));
-  return `<div class="card herocard" id="tHero" role="button" tabindex="0" aria-label="Open your hero">${Game.heroSvg(g.age.id,56)}<div class="hs">
+  return `<div class="card herocard" id="tHero" role="button" tabindex="0" aria-label="Open your hero">${Game.heroSvg(g.age.id,56,{mood:heroMood(g),level:g.level})}<div class="hs">
     <b>${esc(g.age.title)}</b> <span class="meta">· level ${g.level}</span><div class="xpbar"><i style="--p:${p}%"></i></div>
     <div class="meta" style="font-size:12.5px">${g.destination?(openSessionP(prepData())?"🧭 Out at ":"🧭 Next: ")+esc(g.destination.title):"🧭 Pick a trip in Hero"}</div></div>
-    <div style="text-align:right"><div class="coin">● ${g.coins}</div><div class="meta" style="font-size:12.5px">🔥 ${g.streak.daily} · ${g.streak.weekly} wk</div></div></div>`}
-function heroHtml(){if(!gameOn())return `<div class="empty"><b>The game is off</b>Turn it on under More. It kept counting meanwhile.</div>`;
-  const g=gameState();if(!g)return `<div class="empty"><b>Nothing yet</b>Your hero arrives with your PC's next sync.</div>`;
-  const tabs=`<div class="seg" role="group" aria-label="Hero" style="margin-bottom:12px">${[["overview","Hero"],["trips","Trips"],["ladders","Ladders"],["shop","Shop"],["training","Training"]].map(([k,l])=>`<button data-hv="${k}" class="${heroView===k?"on":""}" aria-pressed="${heroView===k}">${l}</button>`).join("")}</div><p class="coin" style="margin:-4px 0 10px">● ${g.coins} coins</p>`;
+    <div style="text-align:right"><div class="coin">${COIN()} ${g.coins}</div><div class="meta" style="font-size:12.5px">🔥 ${g.streak.daily} · ${g.streak.weekly} wk</div></div></div>`}
+/* game pictures: an icon in the text colour; a tile (gt) with a state: gold, off, boss; the coin */
+/* what the hero is doing right now: training while you study, or out on the expedition you picked */
+function heroMood(g){const P=prepData(),o=P&&openSessionP(P);return o?(g.destination?"away":"train"):""}
+function GI(k,c){return window.SkillIcons&&SkillIcons.gi?SkillIcons.gi(k,c):""}
+function GT(k,c){const s=GI(k);return s?`<span class="gt ${c||""}">${s}</span>`:""}
+function COIN(){return GI("ui:coins","coin-i")}
+function heroHtml(){if(!gameOn())return `<div class="empty">${GT("tab:overview","lg off")}<b>The game is off</b>Turn it on under More. It kept counting meanwhile.</div>`;
+  const g=gameState();if(!g)return `<div class="empty">${GT("tab:overview","lg off")}<b>Nothing yet</b>Your hero arrives with your PC's next sync.</div>`;
+  const tabs=`<div class="seg hv" role="group" aria-label="Hero" style="margin-bottom:12px">${[["overview","Hero"],["trips","Trips"],["ladders","Ladders"],["shop","Shop"],["training","Training"]].map(([k,l])=>`<button data-hv="${k}" class="${heroView===k?"on":""}" aria-pressed="${heroView===k}">${GI("tab:"+k)}${l}</button>`).join("")}</div><p class="coin" style="margin:-4px 0 10px">${COIN()} ${g.coins} coins</p>`;
   if(heroView!=="overview")return tabs+heroSub(g);
   const p=Math.round(100*(g.xp-g.levelXp)/Math.max(1,g.nextXp-g.levelXp)),mx=Math.max(10,...Object.values(g.stats)),na=g.nextAge;
-  return `${tabs}<div class="hero-art">${Game.heroSvg(g.age.id,150)}</div>
+  return `${tabs}<div class="hero-art">${Game.heroSvg(g.age.id,150,{mood:heroMood(g),level:g.level})}${heroMood(g)?`<p class="meta hero-mood">${heroMood(g)==="away"?"Out at "+esc(g.destination.title)+" while you study":"Training while you study"}</p>`:""}</div>
   <div class="card"><h3>${esc(g.age.title)} · level ${g.level}</h3><div class="xpbar"><i style="--p:${p}%"></i></div><p class="meta" style="margin:0">${g.nextXp-g.xp} XP to level ${g.level+1}</p>
     ${na?`<p class="meta" style="margin:6px 0 0">Next age, <b>${esc(na.title)}</b>: level ${na.level}${na.competent?`, ${na.competent} topics Competent (now ${g.competent})`:""}${na.bosses?`, ${na.bosses} boss${na.bosses>1?"es":""}`:""}.</p>`:""}</div>
-  <div class="card" style="display:flex;justify-content:space-between;gap:10px"><div><div class="meta">Coins</div><div class="coin" style="font-size:20px">● ${g.coins}</div></div>
+  <div class="card" style="display:flex;justify-content:space-between;gap:10px"><div><div class="meta">Coins</div><div class="coin" style="font-size:20px">${COIN()} ${g.coins}</div></div>
     <div><div class="meta">Streak</div><div>🔥 ${g.streak.daily} d · ${g.streak.weekly} wk</div><div class="meta" style="font-size:12px">${g.streak.freezes} freeze${g.streak.freezes===1?"":"s"}</div></div>
     <div><div class="meta">Morale</div><div style="font-size:20px">${g.morale}</div></div></div>
-  <div class="card"><h3>Stats</h3>${Game.STATS.map(s=>`<div class="stat"><span>${Game.STAT_TITLE[s]}</span><div class="xpbar"><i style="--p:${Math.round(100*g.stats[s]/mx)}%"></i></div><b style="text-align:right">${g.stats[s]}</b></div>`).join("")}</div>
+  <div class="card"><h3>Stats</h3>${Game.STATS.map(s=>`<div class="stat"><span>${GI("stat:"+s)} ${Game.STAT_TITLE[s]}</span><div class="xpbar"><i style="--p:${Math.round(100*g.stats[s]/mx)}%"></i></div><b style="text-align:right">${g.stats[s]}</b></div>`).join("")}</div>
   ${questsP(g)}
-  <div class="card"><h3>Journal</h3>${g.log.length?g.log.slice(0,15).map(l=>`<div class="note"><span class="t">${esc(l.what)}</span><span class="meta">+${l.xp}</span>${l.coins?`<span class="coin">● ${l.coins}</span>`:""}</div>`).join(""):`<p class="meta" style="margin:0">Finish a session and your hero starts growing.</p>`}</div>${trophiesP(g)}`}
+  <div class="card"><h3>Journal</h3>${g.log.length?g.log.slice(0,15).map(l=>`<div class="note"><span class="t">${esc(l.what)}</span><span class="meta">+${l.xp}</span>${l.coins?`<span class="coin">${COIN()} ${l.coins}</span>`:""}</div>`).join(""):`<p class="meta" style="margin:0">Finish a session and your hero starts growing.</p>`}</div>${trophiesP(g)}`}
 
 
 let heroView=LS.get("heroview","overview");
@@ -690,13 +730,13 @@ function expLogP(e,anim){const pl=Game.PLACES.find(p=>p.id===e.place)||{title:e.
   return `<div class="card"><h3>${e.free?"Scout":"Expedition"}: ${esc(pl.title)}</h3><p class="meta" style="margin:0 0 4px;font-size:12.5px">${e.ok?"Success":"Retreated"} · ${e.chance}% chance</p>
   <ul class="explog ${anim?"anim":""}">${(e.events||[]).map((x,i)=>`<li style="animation-delay:${i*.45}s">${esc(x)}</li>`).join("")}</ul></div>`}
 function questsP(g){const left=2-g.questSwaps;
-  return `<div class="card" id="questCard"><h3>This week's quests</h3>${g.quests.map(q=>`<div class="row2"><div class="grow"><div>${esc(q.title)}</div><div class="meta" style="font-size:12.5px">${q.have}/${q.need} · ● ${q.coins}</div></div>
+  return `<div class="card" id="questCard"><h3>This week's quests</h3>${g.quests.map(q=>`<div class="row2">${GT("ui:quest","sm"+(q.done?" gold":""))}<div class="grow"><div>${esc(q.title)}</div><div class="meta" style="font-size:12.5px">${q.have}/${q.need} · ${COIN()} ${q.coins}</div></div>
     ${q.done?`<span class="tag ok">Done</span>`:q.accepted?`<span class="tag">Accepted</span>`:`<button class="btn sm primary" data-qacc="${q.id}">Accept</button>${left>0?`<button class="btn sm" data-qswap="${q.id}">Swap</button>`:""}`}</div>`).join("")}</div>`}
 function questSaveP(g,acc,swap){const cur=(prepRows("prep_xp").find(r=>r.id==="quests:"+g.questWeek)||{}).data||{};
   const d={accepted:[...new Set([...(cur.accepted||[]),...(acc?[acc]:[])])],swapped:[...new Set([...(cur.swapped||[]),...(swap?[swap]:[])])],at:new Date().toISOString()};
   prepAct(()=>putRow("prep_xp","quests:"+g.questWeek,null,null,d),acc?"Quest accepted.":"Swapped.")}
 function trophiesP(g){return `<div class="card"><h3>Trophies</h3><p class="meta" style="margin:0 0 6px;font-size:13px">Bosses ${g.bossList.filter(b=>b.passed).length} of ${g.bossList.length} · achievements ${g.achievements.filter(a=>a.at).length} of ${g.achievements.length}</p>
-  <div class="tags">${g.bossList.filter(b=>b.passed).map(b=>`<span class="tag warn">🏆 ${esc(b.title)}</span>`).join("")}${g.achievements.map(a=>`<span class="tag ${a.at?"ok":""}" title="${esc(a.how)}">${a.at?"🏅 ":""}${esc(a.title)}</span>`).join("")}</div></div>`}
+  <div class="tags">${g.bossList.filter(b=>b.passed).map(b=>`<span class="tag warn">${GI("ui:trophy")} ${esc(b.title)}</span>`).join("")}${g.achievements.map(a=>`<span class="tag ${a.at?"ok":""}" title="${esc(a.how)}">${a.at?GI("ui:medal")+" ":""}${esc(a.title)}</span>`).join("")}</div></div>`}
 function bossFormP(b){return `<div class="card" id="bossForm"><h3>${esc(b.title)}</h3><p style="margin:0 0 6px">${esc(b.task)}</p><p class="meta" style="font-size:13px;margin:0 0 8px">${b.minutes} min limit · AI help up to level ${b.max_ai}. Do it, then log it honestly.</p>
   ${b.criteria.map((c,i)=>`<label class="row2" style="gap:10px"><input type="checkbox" class="check" data-crit="${i}"><span class="grow">${esc(c)}</span></label>`).join("")}
   <div class="row2" style="gap:10px"><label class="grow">Minutes<input type="number" id="bMin" class="input" min="1"></label><label class="grow">AI help<select id="bAi" class="input">${["0 none","1 explain","2 some code","3 most"].map((x,i)=>`<option value="${i}">${x}</option>`).join("")}</select></label></div>
@@ -716,27 +756,27 @@ function tripsP(g){const fresh=tripsP.fresh;tripsP.fresh=null;
   return `<p class="meta" style="margin:0 0 10px;font-size:13px">Your hero sets out each time you study (10+ min) and comes back when you finish. Coins and rare finds, never XP. Nothing is ever lost.</p>
   <button class="btn block ${g.scoutedToday?"":"primary"}" id="scoutBtn" ${g.scoutedToday||!g.destination?"disabled":""}>${g.scoutedToday?"Scouted today":g.destination?"Scout "+esc(g.destination.title)+" (free, once a day)":"Pick a destination first"}</button>
   ${fresh?`<div style="margin-top:12px">${expLogP(fresh,true)}</div>`:""}
-  ${Game.REGIONS.filter((r,ri)=>ri<=g.ageIndex+1).map((r,ri)=>`<div class="card" style="margin-top:12px"><h3>${esc(r.title)}</h3>${Game.PLACES.filter(p=>p.ri===ri).map(p=>{const cg=Game.canGo(g,p),dest=g.destination&&g.destination.id===p.id;
-    return `<div class="row2"><div class="grow"><div>${esc(p.title)}</div><div class="meta" style="font-size:12.5px">${Game.STAT_TITLE[p.stat]} · ${cg.ok?`chance ${Math.round(Game.chance(g,p)*100)}%`:esc(cg.why)}</div></div>
+  ${Game.REGIONS.filter((r,ri)=>ri<=g.ageIndex+1).map((r,ri)=>`<div class="card" style="margin-top:12px"><h3 class="gh">${GT("region:"+r.id,"sm")}${esc(r.title)}</h3>${Game.PLACES.filter(p=>p.ri===ri).map(p=>{const cg=Game.canGo(g,p),dest=g.destination&&g.destination.id===p.id;
+    return `<div class="row2">${GT("place:"+p.id,dest?"gold":cg.ok?"":"off")}<div class="grow"><div>${esc(p.title)}</div><div class="meta" style="font-size:12.5px">${Game.STAT_TITLE[p.stat]} · ${cg.ok?`chance ${Math.round(Game.chance(g,p)*100)}%`:esc(cg.why)}</div></div>
       ${dest?`<span class="tag ok">Destination</span>`:cg.ok?`<button class="btn sm" data-dest="${p.id}">Go</button>`:""}</div>`}).join("")}
-    ${(()=>{const b=g.bossList.find(x=>x.region===r.id);if(!b)return "";return `<div class="row2"><div class="grow"><div>${esc(b.title)}</div><div class="meta" style="font-size:12.5px">Boss · ${esc(b.challenge)} (real)${ri>g.ageIndex?" · opens in the "+esc(Game.AGES[ri].title)+" age":""}</div></div>
+    ${(()=>{const b=g.bossList.find(x=>x.region===r.id);if(!b)return "";return `<div class="row2">${GT("boss:"+r.id,b.passed?"gold":ri<=g.ageIndex?"boss":"boss off")}<div class="grow"><div>${esc(b.title)}</div><div class="meta" style="font-size:12.5px">Boss · ${esc(b.challenge)} (real)${ri>g.ageIndex?" · opens in the "+esc(Game.AGES[ri].title)+" age":""}</div></div>
       ${b.passed?`<button class="btn sm" data-fight="${b.id}">Replay</button>`:ri<=g.ageIndex?`<button class="btn sm primary" data-boss="${b.id}">Take on</button>`:""}</div>
       ${bossOpen===b.id?bossFormP(b):""}${tripsP.fight===b.id?`<ul class="explog anim">${Game.bossFight(g,b).map((x,i)=>`<li style="animation-delay:${i*.5}s">${esc(x)}</li>`).join("")}</ul>`:""}`})()}</div>`).join("")}
   ${g.exps.slice(0,5).map(e=>expLogP(e,false)).join("")}`}
 function heroSub(g){
   if(heroView==="trips")return tripsP(g);
   if(heroView==="ladders")return Object.entries(Game.LADDERS).map(([k,l])=>{const cur=g.ladder[k],next=l.steps[cur+1],nx=next&&{ladder:k,step:cur+1,...next},cb=nx&&Game.canBuy(g,nx);
-    return `<div class="card"><h3>${esc(l.title)}</h3><p style="margin:0 0 4px">Now: <b>${esc(l.steps[cur].title)}</b>${k==="rank"?` · wage ×${l.steps[cur].wage}`:""}</p><p class="meta" style="margin:0 0 8px;font-size:13px">${esc(l.perk)}</p>
-      ${next?`<button class="btn block ${cb.ok?"primary":""}" data-buy="${esc(next.id)}" ${cb.ok?"":"disabled"}>${esc(next.title)} · ● ${next.price}</button>${cb.ok?"":`<p class="meta" style="margin:6px 0 0;font-size:13px">${esc(cb.why)}</p>`}`:`<p class="meta" style="margin:0">The top of this ladder.</p>`}</div>`}).join("");
+    return `<div class="card"><h3 class="gh">${GT(l.steps[cur].id,"gold")}${esc(l.title)}</h3><p style="margin:0 0 4px">Now: <b>${esc(l.steps[cur].title)}</b>${k==="rank"?` · wage ×${l.steps[cur].wage}`:""}</p><p class="meta" style="margin:0 0 8px;font-size:13px">${esc(l.perk)}</p>
+      ${next?`<button class="btn block ${cb.ok?"primary":""}" data-buy="${esc(next.id)}" ${cb.ok?"":"disabled"}>${GI(next.id)} ${esc(next.title)} · ${COIN()} ${next.price}</button>${cb.ok?"":`<p class="meta" style="margin:6px 0 0;font-size:13px">${esc(cb.why)}</p>`}`:`<p class="meta" style="margin:0">The top of this ladder.</p>`}</div>`}).join("");
   if(heroView==="shop")return `<p class="meta" style="margin:0 0 10px">Gear helps on expeditions only. Coins come from your work.</p>`+Game.AGES.map((a,i)=>`<div class="card"><h3>${esc(a.title)} set</h3>${Game.GEAR.filter(x=>x.age===i&&(!x.find||g.owned.has(x.id))).map(it=>{
       const own=g.owned.has(it.id),worn=g.equip[it.slot]===it.id,cb=Game.canBuy(g,it);
-      return `<div class="row2"><div class="grow"><div>${esc(it.title)}</div><div class="meta" style="font-size:12.5px">${esc(it.slotTitle)} · ${Object.entries(it.bonus).filter(([,n])=>n).map(([s,n])=>`+${n} ${Game.STAT_TITLE[s]}`).join(", ")}${!own&&!cb.ok?" · "+esc(cb.why):""}</div></div>
-        ${own?(worn?`<span class="tag ok">Wearing</span>`:`<button class="btn sm" data-wear="${esc(it.id)}">Wear</button>`):`<button class="btn sm" data-buy="${esc(it.id)}" ${cb.ok?"":"disabled"}>● ${it.price}</button>`}</div>`}).join("")}</div>`).join("");
+      return `<div class="row2">${GT(it.id,own?"gold":i>g.ageIndex?"off":"")}<div class="grow"><div>${esc(it.title)}</div><div class="meta" style="font-size:12.5px">${esc(it.slotTitle)} · ${Object.entries(it.bonus).filter(([,n])=>n).map(([s,n])=>`+${n} ${Game.STAT_TITLE[s]}`).join(", ")}${!own&&!cb.ok?" · "+esc(cb.why):""}</div></div>
+        ${own?(worn?`<span class="tag ok">Wearing</span>`:`<button class="btn sm" data-wear="${esc(it.id)}">Wear</button>`):`<button class="btn sm" data-buy="${esc(it.id)}" ${cb.ok?"":"disabled"}>${COIN()} ${it.price}</button>`}</div>`}).join("")}</div>`).join("");
   if(heroView==="training")return pathP(g)+`<div class="card"><h3>Skill tree</h3><p class="meta" style="margin:0 0 10px">Your real topics as a game skill tree. A topic lights up with what you've shown (never with ticks): bronze, silver, then gold. A pulsing ring means ready to take; a lock means what it builds on isn't at Practicing yet (never enforced). Drag to move, pinch to zoom, tap a topic.</p><div id="stMount"></div></div>`;
   return ""}
 function mountTreeP(){const el=document.getElementById("stMount");if(!el)return;const M=D.meta.prep||{},evl=M.evidence||[],P=prepData();
-  SkillTree.mount(el,{id:"phone",topics:evl,after:M.tree||{},ev:Object.fromEntries(evl.map(x=>[x.key,x])),tracks:P?P.aims[0].tracks:[],labels:LVLP,track:LS.get("treetrack",""),hero:M.hero,names:LS.get("treenames","hero")},
-    {onTrack:k=>LS.set("treetrack",k),onNames:v=>LS.set("treenames",v),onTrain:stTrainP})}
+  SkillTree.mount(el,{id:"phone",topics:evl,after:M.tree||{},ev:Object.fromEntries(evl.map(x=>[x.key,x])),tracks:P?P.aims[0].tracks:[],labels:LVLP,track:LS.get("treetrack",""),hero:M.hero,names:LS.get("treenames","hero"),mode:LS.get("treemode",innerWidth<560?"list":"map")},
+    {onTrack:k=>LS.set("treetrack",k),onNames:v=>LS.set("treenames",v),onMode:v=>LS.set("treemode",v),onTrain:stTrainP})}
 function stTrainP(k){const M=D.meta.prep||{},P=prepData(),pv=progView(),have=new Set(P.tasks.filter(x=>!["done","rejected"].includes(x.status)).map(x=>x.item).filter(Boolean));
   const c=((M.train||{})[k]||[]).find(x=>!isDone(pv,x.item)&&!have.has(x.item));
   if(!c)return toast("Nothing new to train here until your PC syncs again, or everything in it is done.");
@@ -957,6 +997,8 @@ addEventListener("online",()=>{flush().then(()=>render()).catch(()=>{})});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&(!D.loadedAt||Date.now()-new Date(D.loadedAt)>5*60e3))load()});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").then(()=>remSubState()).catch(()=>{});
 render();if(cfg&&session)load();
+
+if(window.SkillIcons&&SkillIcons.watch)SkillIcons.watch(document.body);   // work-screen icons on headings, tabs and empty messages
 </script>
 </body>
 </html>
