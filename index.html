@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Eonova">
+<meta name="description" content="Your Eonova list on your phone">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Eonova">
+<title>Eonova</title>
+<!-- Eonova phone app (MOBILE_PLAN.md). Holds no keys or personal data: on first launch it asks for your Supabase
+     project URL and publishable key, then your login, and keeps them on this phone. Every read and write is checked by
+     Supabase against your login. Edits go straight into the main copy through edit_job / edit_study (newer edit per field wins). -->
+<style>
+:root{--bg:#f5f4f0;--surface:#fff;--surface2:#eeede8;--fg:#1b1a17;--muted:#5f5b54;--line:#e1dfd8;--line2:#cfccc3;
+  --accent:#4353e0;--accent-fg:#fff;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--r:12px;
+  --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
+/* dark: follows the phone's setting unless you pick Light or Dark under More → Theme */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141311;--surface:#1e1d1a;--surface2:#292724;--fg:#f1efe9;--muted:#a49f94;--line:#33302b;--line2:#48443d;
+  --accent:#98a3ff;--accent-fg:#14153a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141311;--surface:#1e1d1a;--surface2:#292724;--fg:#f1efe9;--muted:#a49f94;--line:#33302b;--line2:#48443d;
+  --accent:#98a3ff;--accent-fg:#14153a;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-text-size-adjust:100%;overscroll-behavior-y:contain}
+body{min-height:100vh;min-height:100dvh;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px} /* 16px or more: iOS doesn't zoom in on focus */
+a{color:var(--accent)}
+.hide{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* frame */
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  padding:calc(var(--top) + 10px) calc(var(--right) + 16px) 8px calc(var(--left) + 16px);border-bottom:1px solid var(--line)}
+header.top .row{display:flex;align-items:center;gap:10px;min-height:36px}
+header.top h1{font-size:20px;margin:0;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:12px calc(var(--right) + 16px) calc(var(--bot) + 84px) calc(var(--left) + 16px)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--surface);border-top:1px solid var(--line);
+  padding:4px calc(var(--right) + 6px) calc(var(--bot) + 4px) calc(var(--left) + 6px)}
+nav.tabs button{flex:1;border:0;background:none;padding:6px 0;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:12px}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--accent);font-weight:600}
+.iconbtn{border:0;background:var(--surface2);border-radius:999px;min-width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;gap:6px}
+.iconbtn svg{width:20px;height:20px}
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line2);
+  background:var(--surface);text-decoration:none;color:var(--fg);font-weight:500}
+.btn.primary{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn.block{width:100%}
+.btn.danger{color:var(--bad)}
+.field{display:block;margin:0 0 12px}
+.field>span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.in{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+textarea.in{min-height:88px;resize:vertical}
+.search{position:relative;margin-bottom:10px}
+.search .in{padding-left:38px}
+.search svg{position:absolute;left:12px;top:12px;width:20px;height:20px;color:var(--muted)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:14px;color:var(--muted);min-height:36px}
+.chip b{font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.meta{color:var(--muted);font-size:13px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12.5px;border-radius:6px;padding:2px 8px;background:var(--surface2);color:var(--muted)}
+.tag.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.tag.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.tag.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+.tag.info{color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:15px}
+.empty{text-align:center;color:var(--muted);padding:48px 16px;border:1px dashed var(--line2);border-radius:var(--r)}
+.empty b{display:block;color:var(--fg);margin-bottom:4px}
+/* job list */
+.list{list-style:none;margin:0;padding:0}
+.job{position:relative;margin-bottom:8px;border-radius:var(--r);overflow:hidden;background:var(--line)}
+.job .act{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-weight:600;color:#fff}
+.job .act .l{background:var(--ok)} .job .act span{opacity:0}
+.job.go-right .act{background:var(--ok)} .job.go-left .act{background:var(--bad)}
+.job.go-right .act .r,.job.go-left .act .l{opacity:1}
+.job .face{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r);padding:12px;touch-action:pan-y;transition:transform .18s ease}
+.job .face.drag{transition:none}
+.score{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:tabular-nums;
+  background:var(--surface2);color:var(--muted)}
+.score.hi{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.score.mid{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.job .t{font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.job .s{color:var(--muted);font-size:13.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .tags{margin-top:6px}
+.hint{font-size:12.5px;color:var(--muted);text-align:center;margin:4px 0 12px}
+/* sheet (job details, study track) */
+.sheet{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet header.top{border-bottom:1px solid var(--line)}
+.sheet main{padding-bottom:calc(var(--bot) + 32px)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:38px;font-size:14px}
+.seg button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55;max-height:280px;overflow:hidden;position:relative}
+.desc.full{max-height:none}
+.iv{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+/* study */
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;width:var(--p);background:var(--accent)}
+.row2{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row2:last-child{border-bottom:0}
+.row2 .grow{flex:1;min-width:0}
+.row2 select{max-width:132px}
+.check{width:26px;height:26px;flex:0 0 auto;accent-color:var(--ok)}
+.problem.done .grow>div:first-child{color:var(--muted);text-decoration:line-through}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+/* toast */
+/* Today (same suggestions as the PC: today.js) */
+.week{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 12px}
+.week b{font-size:15px;margin-right:2px}
+.pick.main{border-color:color-mix(in srgb,var(--fg) 35%,var(--line))}
+.pick .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:4px}
+.pick h3{font-size:16px;line-height:1.35;margin:0 0 6px}
+.pick .why{font-size:13.5px;color:var(--muted);margin:6px 0 10px}
+.pick .acts{display:flex;gap:8px}
+.clock{font:600 34px ui-monospace,Menlo,Consolas,monospace;margin:4px 0 10px}
+.lbl{font-size:12.5px;color:var(--muted);margin:10px 0 6px}
+.lbl:first-child{margin-top:0}
+.note{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.note span.t{flex:1;min-width:0;overflow-wrap:anywhere}
+.btn.sm{padding:6px 10px;min-height:34px;font-size:13.5px}
+.herocard{display:flex;gap:12px;align-items:center}
+.herocard .hs{flex:1;min-width:0}
+.xpbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}
+.xpbar>i{display:block;height:100%;width:var(--p);background:linear-gradient(90deg,#d9a400,#f0c94a)}
+.coin{font-weight:700;color:#b8860b}
+.hero-art{display:flex;justify-content:center;background:linear-gradient(#f3ead9,#e3d4b6);border-radius:var(--r);padding:14px;margin-bottom:12px}
+:root[data-theme=dark] .hero-art{background:linear-gradient(#2c2820,#1e1b16)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero-art{background:linear-gradient(#2c2820,#1e1b16)}}
+.stat{display:grid;grid-template-columns:84px 1fr 30px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.stat .xpbar{margin:0}
+.lf{display:flex;flex-direction:column;gap:3px;margin:0 0 10px}.lf>span{font-size:13px;color:var(--muted);font-weight:600}
+.rd-bar{position:relative;height:12px;border-radius:4px;background:var(--line);margin-top:4px}.rd-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#4f7fd1}
+.rd-bar>.was{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted)}.rd-bar>.conf{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;transform:rotate(45deg);background:var(--fg);border:2px solid var(--bg)}
+.rd-bar.na{background:repeating-linear-gradient(45deg,var(--line),var(--line) 4px,transparent 4px,transparent 8px)}
+.explog{list-style:none;margin:4px 0 0;padding:0}.explog li{padding:3px 0;font-size:14px}
+.explog.anim li{opacity:0;animation:evin .4s ease forwards}@keyframes evin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.explog.anim li{opacity:1;animation:none}}
+.stat .xpbar>i{background:linear-gradient(90deg,#4f7fd1,#7fb0ff)}
+.toast{position:fixed;left:calc(var(--left) + 12px);right:calc(var(--right) + 12px);bottom:calc(var(--bot) + 76px);z-index:60;background:var(--fg);color:var(--bg);
+  border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:14px}
+.toast button{margin-left:auto;border:0;background:none;color:var(--bg);font-weight:700;text-decoration:underline;min-height:36px}
+.banner{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+/* setup / sign-in */
+.auth{max-width:420px;margin:0 auto;padding:calc(var(--top) + 40px) calc(var(--right) + 20px) calc(var(--bot) + 24px) calc(var(--left) + 20px)}
+.auth .logo{width:56px;height:56px;border-radius:14px;background:var(--accent);color:var(--accent-fg);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;margin-bottom:16px}
+.auth h1{font-size:24px;margin:0 0 6px}
+.err{color:var(--bad);font-size:14px;margin:8px 0}
+@media (min-width:700px){main,.auth{max-width:680px;margin:0 auto}}
+@media (min-width:1000px){main{max-width:920px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="today.js"></script>
+<script src="game.js"></script>
+<script src="library.js"></script>
+<script src="reminders.js"></script>
+<script src="jobsearch.js"></script>
+<script src="skillicons.js"></script>
+<script src="skilltree.js"></script>
+<script>
+"use strict";
+/* ---------- storage (this phone only) ---------- */
+const LS={get(k,d){try{const v=localStorage.getItem("ja."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("ja."+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem("ja."+k)}catch(e){}}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICON={hero:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0v4a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 11h6M9 20h6"/></svg>',
+  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  jobs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+  study:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+  sync:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>'};
+const STATUSES=["New","Saved","Prepared","Applied","Interview","Offer","Rejected","Skipped"];
+const ACTIVE=["New","Saved","Prepared","Applied","Interview"];
+const SKIP_REASONS=["Too senior","Wrong stack","Not this company","Location","Pay","Other"];
+const CITY={bangalore:"Bengaluru",hyderabad:"Hyderabad",chennai:"Chennai",pune:"Pune",mumbai:"Mumbai",delhi_ncr:"Delhi NCR",remote:"Remote India"};
+const LIST_COLS="id,company,company_type,title,city,location_raw,work_mode,office_days,salary_text,salary_flag,pay_estimate_lpa,url,apply_url,score,reasons,status,skip_reason,notes,follow_up,interviews,found_at,applied_at,posted_at,closed_at,updated_at";
+
+/* ---------- theme: System (default), Dark or Light ---------- */
+let theme=LS.get("theme","system");
+function applyTheme(){const r=document.documentElement;if(theme==="system")r.removeAttribute("data-theme");else r.setAttribute("data-theme",theme);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{if(!m.dataset.orig)m.dataset.orig=m.content;
+    m.content=theme==="dark"?"#141311":theme==="light"?"#f5f4f0":m.dataset.orig})}
+applyTheme();
+
+/* ---------- Supabase: sign-in and REST, with the publishable key and your login ---------- */
+let cfg=LS.get("cfg",null),session=LS.get("session",null);
+class AuthError extends Error{}
+async function authCall(grant,body){
+  const r=await fetch(cfg.url+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:{apikey:cfg.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new AuthError(d.error_description||d.msg||d.message||("Sign-in failed (HTTP "+r.status+")"));
+  session={access_token:d.access_token,refresh_token:d.refresh_token,expires_at:Date.now()+(d.expires_in||3600)*1000,email:(d.user||{}).email||""};
+  LS.set("session",session);return session}
+async function token(){
+  if(!session)throw new AuthError("Signed out");
+  if(Date.now()>session.expires_at-60e3){const email=session.email;await authCall("refresh_token",{refresh_token:session.refresh_token});
+    if(!session.email){session.email=email;LS.set("session",session)}}
+  return session.access_token}
+async function rest(path,opt={}){
+  const go=async()=>fetch(cfg.url+"/rest/v1/"+path,{method:opt.method||"GET",body:opt.body?JSON.stringify(opt.body):undefined,
+    headers:{apikey:cfg.key,Authorization:"Bearer "+await token(),"Content-Type":"application/json",...(opt.headers||{})}});
+  let r=await go();
+  if(r.status===401&&session){session.expires_at=0;r=await go()}
+  if(r.status===401)throw new AuthError("Your sign-in has ended. Sign in again.");
+  if(!r.ok){const t=await r.text();throw new Error("Supabase: HTTP "+r.status+" "+t.slice(0,160))}
+  const t=await r.text();return t?JSON.parse(t):null}
+async function restAll(path){/* Supabase returns at most 1000 rows per request */
+  const out=[];for(let from=0;;from+=1000){const rows=await rest(path,{headers:{"Range-Unit":"items",Range:`${from}-${from+999}`}});
+    out.push(...rows);if(rows.length<1000)return out}}
+
+/* ---------- data: the main copy (Supabase) + your edits not sent yet (offline) ---------- */
+let D=LS.get("data",{jobs:[],prog:{},meta:{},loadedAt:null});
+let queue=LS.get("queue",[]);          // edits made here, not yet sent to Supabase (offline)
+let loading=false,loadError="";
+async function load(){
+  if(loading)return;loading=true;loadError="";render();
+  try{
+    await flush();
+    const [jobs,prog,meta,...prep]=await Promise.all([restAll("jobs?select="+LIST_COLS+"&order=score.desc,found_at.desc"),
+      restAll("study_progress?select=item,status,note,done_at"),rest("meta?select=key,value"),
+      ...PREP_T.map(t=>restAll(t+"?select=id,aim,track,data,updated_at,deleted"))]);
+    D={jobs,prog:Object.fromEntries(prog.map(p=>[p.item,p])),meta:Object.fromEntries((meta||[]).map(m=>[m.key,m.value])),loadedAt:new Date().toISOString(),
+       prep:Object.fromEntries(PREP_T.map((t,i)=>[t,Object.fromEntries(prep[i].map(r=>[r.id,r]))]))};
+    LS.set("data",D);
+  }catch(e){if(e instanceof AuthError){signOutLocal();return}loadError=navigator.onLine?e.message:"Offline: showing what was last loaded."}
+  finally{loading=false;render()}}
+let flushing=null;   // one send at a time: coming back online can fire several triggers at once
+function flush(){if(flushing)return flushing;
+  flushing=(async()=>{while(queue.length&&navigator.onLine){const c=queue[0];
+      /* applied only if newer than that field's last edit (an older offline edit never overwrites a newer one) */
+      let ok=false;
+      try{ok=c.kind==="prep"?await rest("rpc/prep_put",{method:"POST",body:{p_table:c.table,p_rows:[c.row]}})
+            :c.kind==="job"?await rest("rpc/edit_job",{method:"POST",body:{p_id:Number(c.target),p_field:c.field,p_value:c.value,p_at:c.at}})
+                           :await rest("rpc/edit_study",{method:"POST",body:{p_item:c.target,p_field:c.field,p_value:c.value,p_at:c.at}})}
+      catch(e){if(e instanceof AuthError||!/HTTP 4\d\d/.test(e.message))throw e}   /* refused (e.g. a bad value): dropped, not retried forever */
+      if(ok)keep(c);queue=queue.slice(1);LS.set("queue",queue);LS.set("data",D)}})()
+    .finally(()=>{flushing=null});
+  return flushing}
+/* the job list as it stands with your edits on top */
+function edits(){return queue}
+function keep(c){/* a sent edit becomes part of the loaded copy */
+  if(c.kind==="prep"){D.prep=D.prep||{};(D.prep[c.table]=D.prep[c.table]||{})[c.row.id]=c.row;return}
+  if(c.kind==="job"){const j=D.jobs.find(x=>String(x.id)===c.target);if(j)j[c.field]=c.value}
+  else{const p=D.prog[c.target]=D.prog[c.target]||{item:c.target,status:"not started",note:""};p[c.field]=c.value}}
+function jobsView(){const by=new Map(D.jobs.map(j=>[String(j.id),{...j}]));
+  for(const c of edits())if(c.kind==="job"&&by.has(c.target))by.get(c.target)[c.field]=c.value;return [...by.values()]}
+function progView(){const p={};for(const [k,v] of Object.entries(D.prog||{}))p[k]={...v};
+  for(const c of edits())if(c.kind==="study"){p[c.target]=p[c.target]||{status:"not started",note:""};p[c.target][c.field]=c.value}return p}
+function edit(kind,target,field,value){queue.push({kind,target:String(target),field,value,at:new Date().toISOString()});LS.set("queue",queue);
+  render();flush().catch(()=>{})}
+const isDone=(p,id)=>["done","needs revision"].includes((p[id]||{}).status);
+
+/* ---------- small helpers ---------- */
+const reasonsOf=j=>Array.isArray(j.reasons)?j.reasons:[];
+const ivsOf=j=>Array.isArray(j.interviews)?j.interviews:[];
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const ago=iso=>{if(!iso)return"";const s=(Date.now()-new Date(iso))/1000;return s<90?"just now":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":Math.round(s/86400)+" d ago"};
+const fmtDate=s=>s?new Date(s.length===10?s+"T00:00":s).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"";
+const scoreMax=()=>((D.meta||{}).info||{}).score_max||23;
+const band=s=>s>=scoreMax()*.6?"hi":s>=scoreMax()*.4?"mid":"";
+const modeText=j=>j.work_mode==="remote"?"Remote":j.work_mode==="hybrid"?"Hybrid"+(j.office_days!=null?` · ${j.office_days} d`:""):j.work_mode==="onsite"?"On-site":"";
+const simKey=j=>String(j.company||"").toLowerCase().replace(/[^a-z0-9]/g,"")+"|"+String(j.title||"").toLowerCase().replace(/\(.*?\)|\[.*?\]|\b(req|job)?\s*#?\d{4,}\b/g," ").replace(/[^a-z0-9+#]+/g," ").trim();
+let toastTimer=null;
+function toast(msg,action,fn){let t=$("toast");if(!t){t=document.createElement("div");t.id="toast";t.className="toast";t.setAttribute("role","status");document.body.appendChild(t)}
+  t.innerHTML=`<span>${esc(msg)}</span>${action?`<button id="toastAct">${esc(action)}</button>`:""}`;t.classList.remove("hide");
+  if(action)$("toastAct").onclick=()=>{t.classList.add("hide");fn()};clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hide"),action?6000:2600)}
+
+/* ---------- screens ---------- */
+let tab=LS.get("tab","today"),fStatus=LS.get("fstatus","active"),fQuery="",sortBy=LS.get("sort","score"),studyView=LS.get("sview","tracks");
+let openJob=null,openTrack=null,pf={q:"",pattern:"",list:"",open:false};
+function render(){const app=$("app");
+  if(!cfg){app.innerHTML=setupHtml();bindSetup();return}
+  if(!session){app.innerHTML=signInHtml();bindSignIn();return}
+  const keepScroll=openJob||openTrack||openPrep?null:scrollY;
+  app.innerHTML=`<header class="top"><div class="row"><h1>${{today:"Today",jobs:"Jobs",study:"Study",hero:"Hero"}[tab]||"More"}</h1>
+      <button class="iconbtn" id="refresh" aria-label="Refresh">${ICON.sync}${loading?'<span class="meta">…</span>':""}</button></div></header>
+    <main id="main">${loadError?`<div class="banner">${esc(loadError)}</div>`:""}${tab==="today"?todayHtml():tab==="hero"?heroHtml():tab==="jobs"?jobsHtml():tab==="study"?studyHtml():moreHtml()}</main>
+    <nav class="tabs" aria-label="Sections">${[["today","Today"],["jobs","Jobs"],["study","Study"]].concat(D.meta&&D.meta.prep&&gameOn()?[["hero","Hero"]]:[]).concat([["more","More"]]).map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}"${tab===k?' aria-current="page"':""}>${ICON[k]}${l}</button>`).join("")}</nav>
+    ${openJob?jobSheet():""}${openTrack?trackSheet():""}${openPrep?prepSheet():""}`;
+  bindMain();if(keepScroll!=null)scrollTo(0,keepScroll)}
+
+/* setup and sign-in */
+function setupHtml(){return `<div class="auth"><img class="logo" src="icon-192.png" alt=""><h1>Connect to your data</h1>
+  <p class="meta">Once, on this phone: your Supabase project URL and publishable key (Supabase → Project Settings → API Keys). They stay on this phone.</p>
+  <form id="setup"><label class="field"><span>Project URL</span><input class="in" id="su" type="url" inputmode="url" autocomplete="off" required placeholder="https://xxxx.supabase.co"></label>
+  <label class="field"><span>Publishable key</span><input class="in" id="sk" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="sb_publishable_…"></label>
+  <p class="err hide" id="serr"></p><button class="btn primary block">Continue</button></form>
+  <p class="meta" style="margin-top:14px">Never the secret key here: that one stays on your PC.</p></div>`}
+function bindSetup(){$("setup").onsubmit=e=>{e.preventDefault();const url=$("su").value.trim().replace(/\/+$/,""),key=$("sk").value.trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)&&!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/\w+)?$/.test(url)){   /* localhost: Eonova's own tests */$("serr").textContent="The project URL looks like https://xxxx.supabase.co";$("serr").classList.remove("hide");return}
+  if(/^sb_secret_/i.test(key)){$("serr").textContent="That's the secret key: use the publishable one.";$("serr").classList.remove("hide");return}
+  cfg={url,key};LS.set("cfg",cfg);render()}}
+function signInHtml(){return `<div class="auth"><img class="logo" src="icon-192.png" alt=""><h1>Sign in</h1><p class="meta">With the login you created in Supabase. You stay signed in on this phone.</p>
+  <form id="signin"><label class="field"><span>Email</span><input class="in" id="em" type="email" autocomplete="username" required></label>
+  <label class="field"><span>Password</span><input class="in" id="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err hide" id="err"></p><button class="btn primary block" id="sib">Sign in</button></form>
+  <p style="margin-top:16px"><button class="btn block" id="reset">Use a different project</button></p></div>`}
+function bindSignIn(){$("signin").onsubmit=async e=>{e.preventDefault();$("sib").disabled=true;$("err").classList.add("hide");
+  try{await authCall("password",{email:$("em").value.trim(),password:$("pw").value});render();load()}
+  catch(err){$("err").textContent=err instanceof AuthError?err.message:"Can't reach Supabase. Check the connection and the project URL.";$("err").classList.remove("hide")}
+  finally{if($("sib"))$("sib").disabled=false}};
+  $("reset").onclick=()=>{cfg=null;LS.del("cfg");render()}}
+function signOutLocal(){session=null;LS.del("session");LS.del("data");LS.del("queue");LS.del("timer");queue=[];D={jobs:[],prog:{},meta:{},loadedAt:null};openJob=openTrack=openPrep=null;render()}
+
+/* jobs */
+function filtered(){const q=fQuery.toLowerCase();let js=jobsView();
+  js=js.filter(j=>fStatus==="active"?ACTIVE.includes(j.status)&&!j.closed_at:fStatus==="all"?true:fStatus==="due"?j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status):j.status===fStatus);
+  if(q)js=js.filter(j=>[j.title,j.company,j.location_raw,j.notes].join(" ").toLowerCase().includes(q));
+  js.sort(sortBy==="new"?(a,b)=>String(b.found_at).localeCompare(String(a.found_at)):sortBy==="posted"?(a,b)=>String(b.posted_at||"").localeCompare(String(a.posted_at||"")):(a,b)=>b.score-a.score);
+  const groups=new Map();for(const j of js){const k=simKey(j);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(j)}
+  return [...groups.values()]}
+function counts(){const js=jobsView(),u=a=>new Set(a.map(simKey)).size;
+  return {active:u(js.filter(j=>ACTIVE.includes(j.status)&&!j.closed_at)),due:u(js.filter(j=>j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status))),
+    all:u(js),...Object.fromEntries(STATUSES.map(s=>[s,u(js.filter(j=>j.status===s))]))}}
+function jobsHtml(){if(!D.loadedAt&&loading)return `<p class="meta">Loading your jobs…</p>`;
+  return `<div class="search">${ICON.search}<input class="in" id="q" type="search" placeholder="Search title, company, notes" value="${esc(fQuery)}" aria-label="Search jobs"></div>
+  <div id="jobsRes">${jobsResHtml()}</div>`}
+/* everything under the search box: redrawn on its own while you type, so the box keeps its focus and the page stays smooth */
+function jobsResHtml(){const c=counts(),gs=filtered(),shown=gs.slice(0,250);
+  const chip=(k,l)=>c[k]||fStatus===k?`<button class="chip ${fStatus===k?"on":""}" data-f="${k}">${l}<b>${c[k]||0}</b></button>`:"";
+  return `<div class="chips" role="group" aria-label="Status">${chip("active","Active")}${chip("due","Follow up")}${chip("New","New")}${chip("Saved","Saved")}${chip("Applied","Applied")}${chip("Interview","Interview")}${chip("Offer","Offer")}${chip("Skipped","Skipped")}${chip("Rejected","Rejected")}${chip("all","All")}</div>
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="meta" style="flex:1">${gs.length} jobs${gs.length>shown.length?`, first ${shown.length}`:""}</span>
+    <select class="in" id="sort" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px" aria-label="Sort"><option value="score" ${sortBy==="score"?"selected":""}>Best match</option><option value="new" ${sortBy==="new"?"selected":""}>Newest found</option><option value="posted" ${sortBy==="posted"?"selected":""}>Newest posted</option></select></div>
+  ${jsTopHtml()}
+  ${shown.length?`<p class="hint">Swipe right to save, left to skip. Tap for details.</p><ul class="list">${shown.map(g=>jobCard(g)).join("")}</ul>`
+    :`<div class="empty"><b>No jobs here</b>${D.loadedAt?"Try another filter.":"Pull the list with the refresh button."}</div>`}`}
+function jobCard(g){const j=g[0],due=j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status);
+  return `<li class="job" data-id="${j.id}"><div class="act"><span class="l">Skip</span><span class="r">Save</span></div>
+    <div class="face" role="button" tabindex="0" aria-label="${esc(j.title)} at ${esc(j.company)}"><div class="score ${band(j.score)}">${j.score}</div>
+    <div><div class="t">${esc(j.title)}</div><div class="s">${esc(j.company)} · ${esc(CITY[j.city]||j.city||"City not stated")}${modeText(j)?" · "+esc(modeText(j)):""}</div>
+    <div class="tags">${j.status!=="New"?`<span class="tag ${j.status==="Skipped"||j.status==="Rejected"?"bad":j.status==="Offer"?"ok":"info"}">${esc(j.status)}</span>`:""}
+      ${j.salary_flag==="listed"&&j.salary_text?`<span class="tag ok">${esc(j.salary_text)}</span>`:""}${due?`<span class="tag warn">Follow up ${esc(fmtDate(j.follow_up))}</span>`:""}
+      ${g.length>1?`<span class="tag">+${g.length-1} similar</span>`:""}${j.closed_at?`<span class="tag bad">No longer listed</span>`:""}</div></div></div></li>`}
+function setStatus(j,status){const prev=j.status;edit("job",j.id,"status",status);
+  toast(`${j.title.slice(0,32)}: ${status}`,"Undo",()=>edit("job",j.id,"status",prev))}
+/* salary searches for comparable roles (same as the PC dashboard): the title without levels, team names or ids */
+function payRole(t){return String(t||"").replace(/\(.*?\)|\[.*?\]/g," ").split(/[,|–—]| - /)[0]
+  .replace(/\b(senior|sr\.?|staff|lead|principal|junior|jr\.?|[iv]{1,3}|\d)\b/gi," ").replace(/\s+/g," ").trim()||"software engineer"}
+function payLinks(j){const role=payRole(j.title),co=j.company,city=j.city&&j.city!=="remote"&&j.city!=="other"?(CITY[j.city]||j.city):"India";
+  const g=(site,q)=>"https://www.google.com/search?q="+encodeURIComponent(`site:${site} ${q}`);
+  const L=[["Glassdoor","https://www.glassdoor.co.in/Search/results.htm?keyword="+encodeURIComponent(`${co} ${role} salary`)],
+    ["AmbitionBox",g("ambitionbox.com",`${co} ${role} salary ${city}`)],["Levels.fyi",g("levels.fyi",`${co} ${role} ${city}`)]];
+  return `<p class="meta" style="margin:0 0 6px">Pay at ${esc(co)} for “${esc(role)}”:</p>
+    <div class="tags" style="margin-bottom:14px">${L.map(([n,u])=>`<a class="tag info" style="padding:6px 10px;font-size:13.5px;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join("")}</div>`}
+let descCache={};
+function jobSheet(){const j=jobsView().find(x=>x.id===openJob);if(!j){openJob=null;return ""}
+  const sims=jobsView().filter(x=>x.id!==j.id&&simKey(x)===simKey(j)),ivs=ivsOf(j),d=descCache[j.id];
+  return `<div class="sheet" id="sheet" role="dialog" aria-label="${esc(j.title)}"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button>
+    <h1 style="font-size:17px">${esc(j.company)}</h1><div class="score ${band(j.score)}" title="Match score ${j.score} of ${scoreMax()}">${j.score}</div></div></header>
+  <main><h2 style="margin:0 0 6px;font-size:19px;line-height:1.3;overflow-wrap:anywhere">${esc(j.title)}</h2>
+    <p class="meta" style="margin:0 0 10px">${esc(j.location_raw||"")}</p>
+    <div class="tags" style="margin-bottom:12px"><span class="tag">${esc(CITY[j.city]||j.city||"City not stated")}</span>${modeText(j)?`<span class="tag">${esc(modeText(j))}</span>`:""}
+      <span class="tag ${j.salary_flag==="listed"?"ok":""}">${j.salary_flag==="listed"?esc(j.salary_text):"Pay not listed"}</span>${j.posted_at?`<span class="tag">Posted ${esc(fmtDate(j.posted_at))}</span>`:""}${jsBadges(j)}</div>
+    ${payLinks(j)}
+    ${j.url?`<a class="btn primary block" href="${esc(j.apply_url||j.url)}" target="_blank" rel="noopener" style="margin-bottom:14px">Open posting ↗</a>`:""}
+    <div class="card"><h3>Status</h3><div class="seg" role="group" aria-label="Status">${STATUSES.map(s=>`<button data-st="${s}" class="${j.status===s?"on":""}" aria-pressed="${j.status===s}">${s}</button>`).join("")}</div>
+      ${j.status==="Skipped"?`<p class="meta" style="margin:10px 0 6px">Why you skipped it</p><div class="seg">${SKIP_REASONS.map(r=>`<button data-skip="${esc(r)}" class="${j.skip_reason===r?"on":""}">${esc(r)}</button>`).join("")}</div>`:""}
+      ${j.status==="Rejected"?`<p class="meta" style="margin:10px 0 6px">Why (optional)</p><div class="seg" style="flex-wrap:wrap">${JobSearch.REJECT_REASONS.map(r=>`<button data-skip="${esc(r)}" class="${j.skip_reason===r?"on":""}">${esc(r)}</button>`).join("")}</div>`:""}</div>
+    <div class="card"><div class="kv"><label class="field" style="margin:0"><span>Follow up on</span><input class="in" type="date" id="fu" value="${esc((j.follow_up||"").slice(0,10))}"></label>
+      <label class="field" style="margin:0"><span>Pay estimate (LPA)</span><input class="in" type="number" inputmode="decimal" min="0" step="0.5" id="pe" value="${esc(j.pay_estimate_lpa??"")}"></label></div>
+      <button class="btn" id="fu7" style="margin-top:10px">Follow up in a week</button></div>
+    <div class="card"><h3>Notes</h3><textarea class="in" id="nt" placeholder="Recruiter, referral, how it went…">${esc(j.notes||"")}</textarea></div>
+    <div class="card"><h3 style="display:flex;align-items:center">Interviews<button class="btn" id="ivAdd" style="margin-left:auto;min-height:36px">+ Add</button></h3>
+      ${ivs.length?ivs.map((iv,i)=>`<div class="iv" data-iv="${i}"><div class="kv"><label class="field"><span>When</span><input class="in" type="datetime-local" data-k="at" value="${esc((iv.at||"").slice(0,16))}"></label>
+        <label class="field"><span>Round</span><input class="in" data-k="round" value="${esc(iv.round||"")}" placeholder="DSA, system design…"></label></div>
+        <label class="field"><span>With</span><input class="in" data-k="with" value="${esc(iv.with||"")}"></label>
+        <label class="field"><span>Prep notes</span><textarea class="in" data-k="notes">${esc(iv.notes||"")}</textarea></label>
+        <div style="display:flex;gap:8px"><button class="btn danger" data-ivrm="${i}">Remove</button>${iv.at?`<button class="btn" data-ivcal="${i}">Add to calendar</button>`:""}</div></div>`).join(""):`<p class="meta" style="margin:0">None yet.</p>`}
+      ${j.follow_up?`<button class="btn block" data-fucal="1" style="margin-top:8px">Follow-up date to calendar</button>`:""}</div>
+    ${briefP(j)}
+    ${reasonsOf(j).length?`<div class="card"><h3>Why it matched</h3><div class="tags">${reasonsOf(j).map(r=>`<span class="tag">${esc(r)}</span>`).join("")}</div></div>`:""}
+    ${sims.length?`<div class="card"><h3>${sims.length} similar posting${sims.length>1?"s":""}</h3>${sims.map(s=>`<p style="margin:6px 0"><a href="${esc(s.apply_url||s.url)}" target="_blank" rel="noopener">${esc(s.location_raw||s.title)}</a> <span class="meta">${esc(s.status)}</span></p>`).join("")}</div>`:""}
+    <div class="card"><h3>Description</h3><div class="desc" id="desc">${d===undefined?'<span class="meta">Loading…</span>':esc(d||"(none)")}</div>
+      <button class="btn" id="dmore" style="margin-top:8px">Show all</button></div></main></div>`}
+function ivCollect(){return [...document.querySelectorAll("#sheet .iv")].map(b=>{const o={};b.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value);return o})}
+async function loadDesc(id){if(descCache[id]!==undefined)return;try{const r=await rest("jobs?id=eq."+id+"&select=description");descCache[id]=(r[0]||{}).description||""}
+  catch(e){descCache[id]=navigator.onLine?"(couldn't load the description)":"(offline: the description loads when you're back online)"}
+  if(openJob===id&&$("desc"))$("desc").textContent=descCache[id]||"(none)"}
+
+/* study */
+function studyHtml(){const st=(D.meta||{}).study;if(!st)return `<div class="empty"><b>No study data yet</b>It arrives with the PC's next sync.</div>`;
+  const seg=`<div class="chips" role="group" aria-label="Study views">${[["tracks","Tracks"],["problems","Problems"],["companies","Company prep"]].concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}${D.meta.prep&&gameOn()?`<button class="chip" id="goTree">Skill tree →</button>`:""}</div>`;
+  const lib={readiness:readinessP,questions:questionsP,projects:projectsP,stories:storiesP,interviews:interviewsP,library:libraryP}[studyView];if(lib)return seg+lib();
+  return seg+(studyView==="problems"?problemsHtml(st):studyView==="companies"?companiesHtml(st):tracksHtml(st))}
+function trackProgress(t,p,st){let ids=t.topics.flatMap(x=>x.items.map(i=>i.item));
+  if(t.id==="dsa")ids=ids.concat(st.problems.filter(x=>(x.lists||[]).includes("NeetCode 150")).map(x=>"lc:"+x.slug));
+  const done=ids.filter(i=>isDone(p,i)).length;return {done,total:ids.length,pct:ids.length?done/ids.length:0}}
+function tracksHtml(st){const p=progView();
+  return st.tracks.map(t=>{const g=trackProgress(t,p,st);return `<button class="card" data-track="${esc(t.id)}" style="display:block;width:100%;text-align:left">
+    <div style="display:flex;gap:8px"><b style="flex:1">${esc(t.title)}</b><span class="meta">${g.done}/${g.total}</span></div><div class="bar"><i style="--p:${Math.round(g.pct*100)}%"></i></div></button>`}).join("")}
+/* on a phone: videos and readable pages first; coding sites (LeetCode) are left for the PC */
+const CODING=/(^|\.)(leetcode\.com|hackerrank\.com|codeforces\.com|codechef\.com)$/i;
+function mobileLinks(links){const ok=(links||[]).filter(([,u])=>{try{return !CODING.test(new URL(u).hostname)}catch(e){return false}});
+  return ok.sort((a,b)=>(/youtube\.com|youtu\.be/.test(b[1])?1:0)-(/youtube\.com|youtu\.be/.test(a[1])?1:0))}
+function trackSheet(){const st=(D.meta||{}).study,t=st&&st.tracks.find(x=>x.id===openTrack);if(!t){openTrack=null;return ""}
+  const p=progView(),g=trackProgress(t,p,st),opts=["not started","in progress","done","needs revision"];
+  return `<div class="sheet" id="sheet" role="dialog" aria-label="${esc(t.title)}"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">${esc(t.title)}</h1><span class="meta">${g.done}/${g.total}</span></div></header>
+  <main><div class="bar" style="margin-bottom:14px"><i style="--p:${Math.round(g.pct*100)}%"></i></div>
+  ${t.id==="dsa"?`<p class="meta">Includes the NeetCode 150: tick them under Problems.</p>`:""}
+  ${t.topics.map(top=>`<div class="card"><h3>${esc(top.title)}</h3>
+    ${(top.watch||[]).length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${top.watch.map(([n,u])=>`<a class="btn" style="justify-content:flex-start;text-align:left;min-height:44px" href="${esc(u)}" target="_blank" rel="noopener">▶ ${esc(n)}</a>`).join("")}</div>`:""}
+    ${top.items.length?top.items.map(it=>{const s=(p[it.item]||{}).status||"not started",ls=mobileLinks(it.links);return `<div class="row2"><div class="grow"><div>${esc(it.title)}</div>
+    ${ls.length?`<div class="meta">${ls.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${/youtube\.com|youtu\.be/.test(u)?"▶ ":""}${esc(n)}</a>`).join(" · ")}</div>`
+      :(it.links||[]).length?`<div class="meta">Practice on your PC</div>`:""}</div>
+    <select class="in" data-item="${esc(it.item)}" aria-label="Status of ${esc(it.title)}" style="min-height:40px;padding:6px 8px;font-size:14px">${opts.map(o=>`<option ${o===s?"selected":""}>${o}</option>`).join("")}</select></div>`}).join(""):`<p class="meta">Nothing here.</p>`}</div>`).join("")}</main></div>`}
+function problemsHtml(st){const p=progView(),q=pf.q.toLowerCase();let ps=st.problems;
+  if(pf.pattern)ps=ps.filter(x=>x.pattern===pf.pattern);
+  if(pf.list){const [k,v]=pf.list.split(":");ps=ps.filter(x=>k==="c"?(x.companies||[]).includes(v):(x.lists||[]).includes(v))}
+  if(pf.open)ps=ps.filter(x=>!isDone(p,"lc:"+x.slug));if(q)ps=ps.filter(x=>x.title.toLowerCase().includes(q));
+  const pats=[...new Set(st.problems.map(x=>x.pattern).filter(Boolean))],shown=ps.slice(0,200);
+  return `<div class="search">${ICON.search}<input class="in" id="pq" type="search" placeholder="Search problems" value="${esc(pf.q)}" aria-label="Search problems"></div>
+  <div class="filters"><select class="in" id="pp" aria-label="Pattern"><option value="">All patterns</option>${pats.map(x=>`<option ${x===pf.pattern?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <select class="in" id="pl" aria-label="List"><option value="">All lists</option>${["NeetCode 150","Blind 75"].map(l=>`<option value="l:${l}" ${pf.list==="l:"+l?"selected":""}>${l}</option>`).join("")}
+      ${st.companies.length?`<optgroup label="Asked at">${st.companies.map(c=>`<option value="c:${esc(c.company)}" ${pf.list==="c:"+c.company?"selected":""}>${esc(c.company)}</option>`).join("")}</optgroup>`:""}</select></div>
+  <label class="row2" style="min-height:44px;border:0"><input type="checkbox" class="check" id="po" ${pf.open?"checked":""}><span>Not solved only</span></label>
+  <p class="meta">${ps.length} problems · ${ps.filter(x=>isDone(p,"lc:"+x.slug)).length} solved${ps.length>shown.length?` · first ${shown.length} shown`:""}</p>
+  <div class="card" style="padding:4px 14px">${shown.map(x=>{const d=isDone(p,"lc:"+x.slug);return `<label class="row2 problem ${d?"done":""}"><input type="checkbox" class="check" data-prob="${esc(x.slug)}" ${d?"checked":""} aria-label="Solved ${esc(x.title)}">
+    <div class="grow"><div>${esc(x.title)}</div><div class="meta">${esc(x.difficulty||"")}${x.pattern?" · "+esc(x.pattern):""}${(x.companies||[]).length?" · "+esc(x.companies.slice(0,3).join(", "))+(x.companies.length>3?" +"+(x.companies.length-3):""):""}</div></div>
+    ${x.video?`<a class="btn" style="min-height:36px;padding:0 10px" href="${esc(x.video)}" target="_blank" rel="noopener" aria-label="NeetCode video: ${esc(x.title)}">▶ Video</a>`
+      :`<a class="btn" style="min-height:36px;padding:0 10px" href="https://www.youtube.com/results?search_query=${encodeURIComponent("leetcode "+x.title+" explained")}" target="_blank" rel="noopener" aria-label="Search YouTube for ${esc(x.title)}">▶ Search</a>`}</label>`}).join("")||'<p class="meta">No problems match.</p>'}</div>
+  <p class="meta">Videos: NeetCode's explanation of each problem. Problems only on a company's list open a YouTube search instead. Solve them on your PC; tick them here.</p>`}
+function companiesHtml(st){const p=progView();
+  if(!st.companies.length)return `<div class="empty"><b>No company lists yet</b>Download them in the Study tab on your PC.</div>`;
+  return st.companies.slice().sort((a,b)=>b.jobs-a.jobs).map(c=>{const st2=(D.meta.study.problems||[]).filter(x=>(x.companies||[]).includes(c.company));
+    const solved=st2.filter(x=>isDone(p,"lc:"+x.slug)).length,tot=st2.length||c.total;
+    return `<button class="card" data-comp="${esc(c.company)}" style="display:block;width:100%;text-align:left"><div style="display:flex;gap:8px"><b style="flex:1">${esc(c.company)}</b><span class="meta">${c.jobs} jobs</span></div>
+      <div class="meta">${solved} of ${tot} recent questions solved${c.points?` · +${c.points}`:""}</div><div class="bar"><i style="--p:${tot?Math.round(solved/tot*100):0}%"></i></div></button>`}).join("")}
+
+/* more */
+function moreHtml(){const info=(D.meta||{}).info||{};
+  return `<div class="card"><h3>Signed in</h3><p style="margin:0;overflow-wrap:anywhere">${esc(session.email||"")}</p></div>
+  <div class="card"><h3>Data</h3><p class="meta" style="margin:0 0 4px">Your PC last synced ${esc(info.synced_at?ago(info.synced_at):"never")}. This phone loaded ${esc(D.loadedAt?ago(D.loadedAt):"nothing yet")}.</p>
+    <p class="meta" style="margin:0">${queue.length?`${queue.length} edit${queue.length===1?"":"s"} not sent yet (offline): they go up when you're back online.`:"Your edits are saved straight to the cloud and show on your PC at its next sync."}</p>
+    <button class="btn block" id="reload" style="margin-top:10px">Reload from the cloud</button></div>
+  <div class="card"><h3>Theme</h3><div class="seg" role="group" aria-label="Theme">${[["system","System"],["dark","Dark"],["light","Light"]].map(([k,l])=>`<button data-theme-set="${k}" class="${theme===k?"on":""}" aria-pressed="${theme===k}">${l}</button>`).join("")}</div>
+    <p class="meta" style="margin:8px 0 0">System follows your phone's light or dark setting.</p></div>
+  ${D.meta&&D.meta.prep?`<div class="card"><h3>Game</h3><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" class="check" id="gameOn" ${gameOn()?"checked":""}> Game on</label>
+    <p class="meta" style="margin:8px 0 0">Off hides the hero, coins and streaks here and on your PC. It keeps counting meanwhile.</p></div>`:""}
+  ${resultsCard()}${jsSettingsCard()}
+  ${D.meta&&D.meta.prep?remindersCard():""}
+  <div class="card"><h3>Install</h3><p class="meta" style="margin:0">iPhone: Safari → Share → Add to Home Screen. Android: Chrome menu → Install app.</p></div>
+  <button class="btn danger block" id="signout">Sign out</button>`}
+
+
+/* ---------- Today: suggestions, sessions, quick capture, backlog (the rules of the PC's prep/plan.py; ranking in today.js) ---------- */
+const PREP_T=["prep_aims","prep_tasks","prep_sessions","prep_notes","prep_goals","prep_reviews","prep_xp","prep_attempts","prep_library"];
+let tMin=+LS.get("tmin",0)||null,tEnergy=LS.get("tenergy","medium"),openPrep=null,bTrack="";
+let lastAt=0;
+function stampNow(){const n=Math.max(Date.now(),lastAt+1);lastAt=n;return new Date(n).toISOString()}  /* in order, even within a millisecond */
+const rid=p=>p+"-"+[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,"0")).join("");
+function prepRows(tbl){const m=new Map(Object.entries((D.prep||{})[tbl]||{}));
+  for(const c of queue)if(c.kind==="prep"&&c.table===tbl)m.set(c.row.id,c.row);
+  return [...m.values()].filter(r=>!r.deleted)}
+function putRow(tbl,id,aim,track,data,deleted=false){
+  queue.push({kind:"prep",table:tbl,target:id,row:{id,aim:aim||null,track:track||null,data,updated_at:stampNow(),deleted}});LS.set("queue",queue)}
+function prepData(){const m=(D.meta||{}).prep;if(!m)return null;
+  const st=Object.fromEntries(prepRows("prep_aims").map(r=>[r.id,r.data||{}]));
+  const goals=Object.fromEntries(prepRows("prep_goals").filter(r=>r.id.startsWith("weekly:")).map(r=>[r.id.slice(7),r.data]));
+  const aims=m.aims.map(a=>({...a,active:(st[a.id]||{}).active!==false,weekly:{...(a.weekly||{}),...(goals[a.id]||{})}}));
+  const tasks=prepRows("prep_tasks").map(r=>({...r.data,id:r.id,aim:r.aim,track:r.track,updated_at:r.updated_at}));
+  const since=Date.now()-60*864e5;
+  const sessions=prepRows("prep_sessions").map(r=>({...r.data,id:r.id,aim:r.aim,track:r.track})).filter(s=>new Date(s.started_at||0)>=since);
+  const notes=prepRows("prep_notes").map(r=>({...r.data,id:r.id}));
+  const days={};for(const r of prepRows("prep_goals")){if(r.id.startsWith("day:"))days[r.id.slice(4)]=r.data;else if(r.id==="weekdays")days.default=r.data}
+  const pv=progView(),have=new Set(tasks.map(x=>x.item).filter(Boolean)),per={};
+  const candidates=(m.candidates||[]).filter(c=>!isDone(pv,c.item)&&!have.has(c.item)&&(c.path||(per[c.track]=(per[c.track]||0)+1)<=3));
+  const reviews=prepRows("prep_reviews").map(r=>({...r.data,id:r.id,aim:r.aim,track:r.track})).filter(r=>(r.status||"active")==="active");
+  const path_next=((m.path||{}).lanes||[]).flatMap(l=>(l.stages[l.current]||{topics:[]}).topics);
+  return {...m,aims,tasks,candidates,sessions,notes,days,reviews,path_next,today:today()}}
+const dayPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function putReview(r){const d={...r};delete d.id;delete d.aim;delete d.track;putRow("prep_reviews",r.id,r.aim,r.track,d)}
+function reviewDone(P,r,outcome){/* the same as prep/memory.py review_done */
+  const step=Today.nextReview(r.step||0,outcome),at=new Date().toISOString();
+  putReview({...r,step,due:dayPlus(Today.INTERVALS[step]),last_at:at,last_outcome:outcome,history:[...(r.history||[]),{at,outcome,note:""}]});
+  if(["problem","mistake"].includes(r.kind)&&outcome==="recalled")
+    putRow("prep_attempts",rid("a"),r.aim,r.track,{title:r.title,ref:r.ref||r.id,topic:r.topic||"",kind:"problem",result:"alone",ai_level:0,minutes:0,errors:[],
+      what_wrong:"",learned:"",session:null,source:{type:"review",ref:r.id},at});
+  return Today.INTERVALS[step]}
+const trackTitle=(P,id)=>{for(const a of P.aims)for(const x of a.tracks)if(x.id===id)return x.title;return id||""};
+const dataOf=t=>{const d={...t};for(const k of ["id","aim","track","updated_at","effort","score","why"])delete d[k];return d};
+function saveTask(t){putRow("prep_tasks",t.id,t.aim,t.track,dataOf(t));return t}
+function addTask(b){const t={kind:"reading",minutes:30,difficulty:"medium",priority:"normal",status:"backlog",links:[],created_at:new Date().toISOString(),
+  source:{type:"manual"},aim:"software",...b,id:rid("t")};t.title=String(t.title||"").trim().slice(0,200);if(!t.title)throw new Error("A task needs a title.");return saveTask(t)}
+function fromCandidate(P,cid,status){const c=P.candidates.find(x=>x.id===cid);if(!c)throw new Error("That suggestion is no longer open.");
+  const b={};for(const k of ["title","aim","track","topic","item","kind","minutes","difficulty","priority","links"])b[k]=c[k];
+  return addTask({...b,status,source:{type:"topic",ref:c.item}})}
+function openSessionP(P){return P.sessions.filter(s=>s.open).sort((a,b)=>(b.started_at||"").localeCompare(a.started_at||""))[0]||null}
+function timerOf(s){const tm=LS.get("timer",null);return tm&&tm.id===s.id?tm:{id:s.id,pausedMs:0,pausedAt:null}}
+const elapsed=s=>{const tm=timerOf(s);return (tm.pausedAt||Date.now())-Date.parse(s.started_at)-(tm.pausedMs||0)};
+const mmss=ms=>{const x=Math.max(0,Math.floor(ms/1000));return Math.floor(x/60)+":"+String(x%60).padStart(2,"0")};
+function startTask(P,id){const t=id.startsWith("c:")?fromCandidate(P,id,"in progress"):saveTask({...P.tasks.find(x=>x.id===id),status:"in progress"});
+  const s={task:t.id,title:t.title,started_at:new Date().toISOString(),planned:t.minutes,open:true};
+  const sid=rid("s");putRow("prep_sessions",sid,t.aim,t.track,s);LS.set("timer",{id:sid,pausedMs:0,pausedAt:null});return t}
+function closeSession(P,s,b){/* the same checks and follow-ups as plan.py's _close */
+  if(!(b.minutes>=1&&b.minutes<=600))throw new Error("Minutes must be between 1 and 600.");
+  const row={...s,minutes:b.minutes,outcome:b.outcome,ai_level:b.ai_level,ai_note:"",notes:String(b.notes||"").slice(0,5000),
+    interrupted:!!b.interrupted,interruption:String(b.interruption||"").slice(0,300),ended_at:new Date().toISOString(),open:false};
+  if(row.timer===undefined)row.timer=true;
+  const {id,aim,track}=row;delete row.id;delete row.aim;delete row.track;putRow("prep_sessions",id,aim,track,row);
+  const t=s.task&&P.tasks.find(x=>x.id===s.task);
+  if(t){if(b.outcome==="done"){saveTask({...t,status:"done",done_at:t.done_at||new Date().toISOString()});
+      if(t.item)queue.push({kind:"study",target:t.item,field:"status",value:"done",at:new Date().toISOString()});
+      const ref=t.item||t.id;
+      if(["reading","watching"].includes(t.kind)&&!P.reviews.some(r=>r.ref===ref))   /* design doc 11: concepts come back */
+        putReview({id:rid("r"),aim:t.aim,track:t.track,kind:"concept",title:t.title,ref,topic:t.topic?t.track+"/"+t.topic:"",notes:"",step:0,status:"active",
+          prompt:"Explain it in a few sentences without notes: what it is, when you'd use it, one trade-off.",created_at:new Date().toISOString(),due:dayPlus(1),history:[]});
+      if(b.ai_level>=2)addTask({title:("Redo without AI: "+t.title).slice(0,200),aim:t.aim,track:t.track,topic:t.topic||"",kind:t.kind||"coding",
+        difficulty:t.difficulty||"medium",minutes:t.minutes||30,links:t.links||[],status:"follow-up",
+        description:"Explain it and reproduce the important part without help; note the edge cases and complexity.",source:{type:"verify",ref:t.id}})}
+    else saveTask({...t,status:"ready"})}
+  LS.del("timer")}
+function prepDone(msg){LS.set("queue",queue);if(msg)toast(msg);render();flush().then(render).catch(()=>{})}
+function prepAct(fn,msg){try{fn();prepDone(msg)}catch(e){toast(e.message)}}
+
+function pickCard(P,kind,label,x){if(!x)return "";
+  return `<div class="card pick ${kind}" data-pick="${kind}"><div class="k">${label}</div><h3>${esc(x.title)}</h3>
+    <div class="tags"><span class="tag">${esc(trackTitle(P,x.track))}</span><span class="tag">${esc(x.kind)}</span><span class="tag">${x.minutes||30} min</span>${x.priority==="high"?'<span class="tag warn">high</span>':""}</div>
+    <div class="why">${esc(x.why)}</div>${(()=>{const ls=mobileLinks(x.links).slice(0,3);return ls.length?`<div class="meta" style="font-size:13.5px;margin:-4px 0 10px;overflow-wrap:anywhere">${ls.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ")}</div>`:""})()}
+    <div class="acts"><button class="btn ${kind==="main"?"primary":""}" data-start="${esc(x.id)}">Start</button>${x.candidate?"":`<button class="btn" data-defer="${esc(x.id)}">Not today</button>`}</div></div>`}
+function todayHtml(){const P=prepData();
+  if(!P)return loading&&!D.loadedAt?`<p class="meta">Loading…</p>`:`<div class="empty"><b>Nothing to plan yet</b>Today arrives with your PC's next sync.</div>`;
+  const now=new Date();if(!tMin)tMin=Today.dayMinutes(P,now)||30;
+  const r=Today.rank(P,tMin,tEnergy,now),w=r.week,open=openSessionP(P),day=(P.days||{})[today()],inbox=P.notes.filter(n=>n.status==="inbox");
+  const h=m=>m>=60?`${Math.floor(m/60)} h${m%60?` ${m%60} min`:""}`:`${m} min`;
+  return `${heroCardP()}${jsTodayP()}<div class="week"><b>This week</b><span class="meta">${w.sessions} session${w.sessions===1?"":"s"} · ${h(w.minutes)}${w.minutes_goal&&w.minutes_goal[1]?` of ${w.minutes_goal[0]/60}–${w.minutes_goal[1]/60} h`:""}</span>
+    ${Object.entries(w.groups).map(([g,v])=>`<span class="tag ${v.done>=v.goal?"ok":""}">${esc(g)} ${v.done} of ${v.goal}</span>`).join("")}</div>
+  ${open?`<div class="card" id="tSession"><div class="lbl">Working on</div><h3>${esc(open.title)}</h3><div class="clock" id="tClock">${mmss(elapsed(open))}</div>
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tPause">${timerOf(open).pausedAt?"Resume":"Pause"}</button><button class="btn primary" id="tFinish">Finish</button><button class="btn" id="tDrop">Discard</button></div></div>`:""}
+  <div class="card"><div class="lbl">Time you have (minutes)</div><div class="seg" role="group" aria-label="Time you have">${[15,20,30,45,60,90].map(m=>`<button data-tmin="${m}" class="${m===tMin?"on":""}" aria-pressed="${m===tMin}">${m}</button>`).join("")}</div>
+    <div class="lbl">Energy</div><div class="seg" role="group" aria-label="Energy">${["low","medium","high"].map(e=>`<button data-energy="${e}" class="${e===tEnergy?"on":""}" aria-pressed="${e===tEnergy}">${e[0].toUpperCase()+e.slice(1)}</button>`).join("")}</div>
+    <div class="lbl">Today is</div><div class="seg" role="group" aria-label="What kind of day">${Object.entries(P.day_types).map(([k,m])=>`<button data-day="${k}" class="${(day||{}).type===k?"on":""}" aria-pressed="${(day||{}).type===k}">${k[0].toUpperCase()+k.slice(1)}${m?` · ${m}`:""}</button>`).join("")}</div></div>
+  ${r.rest?`<div class="card"><b>Rest day.</b> <span class="meta">Nothing is needed today. The lighter task is there if you feel like it.</span></div>`:""}
+  ${r.none?`<div class="card"><span class="meta">${esc(r.none.why)}</span></div>`:""}
+  ${(()=>{const due=P.reviews.filter(x=>(x.due||"")<=today()).sort((a,b)=>(a.due||"").localeCompare(b.due||""));if(!due.length)return "";
+    return `<div class="card" id="tReviews"><h3>Reviews due · ${due.length}</h3>${due.slice(0,6).map(x=>`<div class="note"><span class="tag">${esc(x.kind)}</span><span class="t">${esc(x.title)}</span><button class="btn sm" data-review="${esc(x.id)}">Review</button></div>`).join("")}</div>`})()}
+  ${r.rest?"":pickCard(P,"main","Main",r.main)}${pickCard(P,"lighter","Lighter",r.lighter)}${r.rest?"":pickCard(P,"challenge","Challenge (optional)",r.challenge)}
+  ${!r.main&&!r.lighter&&!r.none&&!r.rest?`<div class="empty"><b>Nothing to suggest</b>Add a task, or let your PC sync the roadmap.</div>`:""}
+  <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn" style="flex:1" id="tAdd">Add a task</button><button class="btn" style="flex:1" id="tLog">Log time</button><button class="btn" style="flex:1" id="tBacklog">Backlog</button></div>
+  <div class="card"><h3>Capture</h3><form id="capForm"><textarea class="in" id="capText" rows="2" maxlength="2000" placeholder="An idea, question, link or task. Sort it later." aria-label="Capture"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px"><select class="in" id="capKind" aria-label="Kind" style="flex:1">${(P.note_kinds||["idea","question","resource","task"]).map(k=>`<option>${k}</option>`).join("")}</select><button class="btn primary">Capture</button></div></form>
+    ${inbox.length?`<div style="margin-top:10px">${inbox.map(n=>`<div class="note"><span class="tag">${esc(n.kind)}</span><span class="t">${esc(n.text)}</span><button class="btn sm" data-ntask="${esc(n.id)}">Task</button><button class="btn sm" data-ndone="${esc(n.id)}" aria-label="Done">✓</button></div>`).join("")}</div>`:""}</div>`}
+function finishSheet(P){const s=openPrep.session?P.sessions.find(x=>x.id===openPrep.session):null,log=!s;
+  const mins=s?Math.max(1,Math.round(elapsed(s)/60000)):30,open=P.tasks.filter(t=>!["done","rejected"].includes(t.status));
+  return `<div class="sheet" id="sheet" role="dialog" aria-label="${log?"Log time":"Finish"}"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">${log?"Log time":"Finish"}</h1></div></header>
+  <main><form id="finForm">${s?`<h2 style="margin:0 0 12px;font-size:18px">${esc(s.title)}</h2>`:`<label class="field"><span>What you worked on</span><select class="in" id="fTask"><option value="">Something not in the backlog…</option>${open.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join("")}</select></label>
+    <label class="field" id="fNew"><span>Title</span><input class="in" id="fTitle" maxlength="200"></label>
+    <label class="field" id="fTr"><span>Track</span><select class="in" id="fTrack">${P.aims[0].tracks.map(x=>`<option value="${x.id}">${esc(x.title)}</option>`).join("")}</select></label>`}
+    <label class="field"><span>Minutes</span><input class="in" id="fMin" type="number" inputmode="numeric" min="1" max="600" required value="${mins}"></label>
+    <div class="lbl">How it went</div><div class="seg" role="group" aria-label="Outcome">${[["done","Done"],["partial","Partly"],["stuck","Stuck"],["stopped","Stopped"]].map(([k,l],i)=>`<button type="button" data-out="${k}" class="${i?"":"on"}" aria-pressed="${!i}">${l}</button>`).join("")}</div>
+    <div class="lbl">AI help</div><div class="seg" role="group" aria-label="AI help">${Object.entries(P.ai_levels).map(([k,l])=>`<button type="button" data-ai="${k}" class="${k==="0"?"on":""}" aria-pressed="${k==="0"}">${k} · ${esc(l)}</button>`).join("")}</div>
+    <p class="meta" style="font-size:13px">2 or 3 adds a "Redo without AI" task, to check later that you can do it alone.</p>
+    <label class="field"><span>Notes</span><textarea class="in" id="fNotes" rows="3" maxlength="5000" placeholder="What you learned, what to look at again"></textarea></label>
+    <label style="display:flex;gap:10px;align-items:center;margin:4px 0 8px"><input type="checkbox" class="check" id="fInt"> I was interrupted</label>
+    <input class="in hide" id="fIntWhy" maxlength="300" placeholder="What interrupted you (optional)">
+    <button class="btn primary block" style="margin-top:14px">Save</button></form></main></div>`}
+function addSheet(P){return `<div class="sheet" id="sheet" role="dialog" aria-label="Add a task"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">Add a task</h1></div></header>
+  <main><form id="taskForm"><label class="field"><span>Title</span><input class="in" id="kTitle" required maxlength="200"></label>
+    <label class="field"><span>Track</span><select class="in" id="kTrack">${P.aims[0].tracks.map(x=>`<option value="${x.id}">${esc(x.title)}</option>`).join("")}</select></label>
+    <div style="display:flex;gap:8px"><label class="field" style="flex:1"><span>Type</span><select class="in" id="kKind">${P.kinds.map(k=>`<option ${k==="reading"?"selected":""}>${k}</option>`).join("")}</select></label>
+      <label class="field" style="flex:1"><span>Minutes</span><input class="in" id="kMin" type="number" inputmode="numeric" min="5" max="600" value="30"></label></div>
+    <div style="display:flex;gap:8px"><label class="field" style="flex:1"><span>Difficulty</span><select class="in" id="kDiff">${P.difficulties.map(k=>`<option ${k==="medium"?"selected":""}>${k}</option>`).join("")}</select></label>
+      <label class="field" style="flex:1"><span>Priority</span><select class="in" id="kPri">${P.priorities.map(k=>`<option ${k==="normal"?"selected":""}>${k}</option>`).join("")}</select></label></div>
+    <label class="field"><span>Link (optional)</span><input class="in" id="kLink" type="url" inputmode="url" placeholder="https://"></label>
+    <button class="btn primary block">Add</button></form></main></div>`}
+function backlogSheet(P){const OPEN=["inbox","backlog","ready","in progress","deferred","follow-up"],pri=["high","normal","low"];
+  const rows=P.tasks.filter(t=>OPEN.includes(t.status)&&(!bTrack||t.track===bTrack)).sort((a,b)=>pri.indexOf(a.priority)-pri.indexOf(b.priority)||(a.created_at||"").localeCompare(b.created_at||""));
+  return `<div class="sheet" id="sheet" role="dialog" aria-label="Backlog"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">Backlog</h1></div></header>
+  <main><select class="in" id="bTrack" aria-label="Track" style="margin-bottom:10px"><option value="">All tracks</option>${P.aims[0].tracks.map(x=>`<option value="${x.id}" ${x.id===bTrack?"selected":""}>${esc(x.title)}</option>`).join("")}</select>
+    ${rows.length?rows.map(t=>`<div class="row2" data-tid="${esc(t.id)}"><div class="grow"><div style="font-weight:600">${esc(t.title)}</div><div class="meta" style="font-size:12.5px">${esc(trackTitle(P,t.track))} · ${t.minutes||30} min · ${esc(t.status)}${t.status==="deferred"&&t.deferred_until?" until "+esc(fmtDate(t.deferred_until)):""}</div></div>
+      <button class="btn sm" data-start="${esc(t.id)}">Start</button><button class="btn sm" data-defer="${esc(t.id)}" aria-label="Defer a day">+1 d</button><button class="btn sm" data-reject="${esc(t.id)}" aria-label="Not relevant">✕</button></div>`).join("")
+      :`<div class="empty"><b>No open tasks</b>Add one, or start a suggestion on Today.</div>`}</main></div>`}
+function reviewSheet(P){const r=P.reviews.find(x=>x.id===openPrep.review);if(!r)return "";
+  return `<div class="sheet" id="sheet" role="dialog" aria-label="Review"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">Review</h1></div></header>
+  <main><h2 style="margin:0 0 6px;font-size:19px;line-height:1.3">${esc(r.title)}</h2><p class="meta" style="margin:0 0 12px">${esc(r.kind)}</p>
+    <div class="card"><p style="margin:0;font-size:16px">${esc(r.prompt||"Recall it without notes.")}</p></div>
+    ${r.notes?`<details class="card"><summary class="meta">${r.kind==="mistake"?"Your earlier notes (try first, then look)":"Your notes"}</summary><p style="white-space:pre-wrap;margin:8px 0 0">${esc(r.notes)}</p></details>`:""}
+    <div class="lbl">How did it go?</div>${Object.entries(P.review_outcomes||{}).map(([k,l])=>`<button class="btn block" style="margin-bottom:8px;text-align:left" data-rvout="${k}">${esc(l)}</button>`).join("")}</main></div>`}
+function prepSheet(){const P=prepData();if(!P||!openPrep)return "";
+  return openPrep.kind==="review"?reviewSheet(P):openPrep.kind==="finish"?finishSheet(P):openPrep.kind==="add"?addSheet(P):backlogSheet(P)}
+function openPrepSheet(o){openPrep=o;history.pushState({s:1},"");render();scrollTo(0,0)}
+function bindToday(){const P=prepData();if(!P)return;const m=$("main");
+  m.onclick=e=>{if(e.target.closest("#tHero")){tab="hero";LS.set("tab",tab);render();scrollTo(0,0);return}const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.tmin){tMin=+b.dataset.tmin;LS.set("tmin",tMin);render()}
+    else if(b.dataset.energy){tEnergy=b.dataset.energy;LS.set("tenergy",tEnergy);render()}
+    else if(b.dataset.day)prepAct(()=>{putRow("prep_goals","day:"+today(),null,null,{type:b.dataset.day,minutes:P.day_types[b.dataset.day]});tMin=P.day_types[b.dataset.day]||tMin;LS.set("tmin",tMin)});
+    else if(b.dataset.start)prepAct(()=>startTask(P,b.dataset.start),"Started. The timer runs here.");
+    else if(b.dataset.defer)prepAct(()=>deferTask(P,b.dataset.defer),"Moved to tomorrow.");
+    else if(b.dataset.ntask)prepAct(()=>noteToTask(P,b.dataset.ntask),"Made a task (in the backlog).");
+    else if(b.dataset.ndone)prepAct(()=>{const n=P.notes.find(x=>x.id===b.dataset.ndone),d={...n};delete d.id;putRow("prep_notes",n.id,null,null,{...d,status:"done"})});
+    else if(b.id==="tPause"){const s=openSessionP(P),tm=timerOf(s);if(tm.pausedAt){tm.pausedMs+=Date.now()-tm.pausedAt;tm.pausedAt=null}else tm.pausedAt=Date.now();LS.set("timer",tm);render()}
+    else if(b.id==="tFinish")openPrepSheet({kind:"finish",session:openSessionP(P).id});
+    else if(b.id==="tDrop")prepAct(()=>{const s=openSessionP(P),d={...s};delete d.id;delete d.aim;delete d.track;putRow("prep_sessions",s.id,s.aim,s.track,d,true);
+      const t=s.task&&P.tasks.find(x=>x.id===s.task);if(t&&t.status==="in progress")saveTask({...t,status:"ready"});LS.del("timer")},"Session discarded.");
+    else if(b.dataset.review)openPrepSheet({kind:"review",review:b.dataset.review});
+    else if(b.id==="tAdd")openPrepSheet({kind:"add"});else if(b.id==="tLog")openPrepSheet({kind:"finish",session:null});else if(b.id==="tBacklog")openPrepSheet({kind:"backlog"})};
+  const f=$("capForm");if(f)f.onsubmit=e=>{e.preventDefault();const v=$("capText").value.trim();if(!v)return;
+    prepAct(()=>putRow("prep_notes",rid("n"),null,null,{text:v.slice(0,2000),kind:$("capKind").value,url:"",status:"inbox",created_at:new Date().toISOString()}),"Captured.")}}
+function deferTask(P,id){const t=P.tasks.find(x=>x.id===id),d=new Date();d.setDate(d.getDate()+1);
+  const until=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  saveTask({...t,status:"deferred",deferred_until:until,deferred_at:new Date().toISOString(),deferred_count:(t.deferred_count||0)+1})}
+function noteToTask(P,id){const n=P.notes.find(x=>x.id===id);
+  const t=addTask({title:n.text.split("\n")[0].slice(0,200),description:n.text,links:n.url?[["Link",n.url]]:[],status:"backlog",source:{type:"note",ref:id}});
+  const d={...n};delete d.id;putRow("prep_notes",id,null,null,{...d,status:"filed",task:t.id})}
+function bindPrepSheet(){const P=prepData();$("close").onclick=closeSheet;
+  if(openPrep.kind==="finish"){let out="done",ai=0;const s=openPrep.session&&P.sessions.find(x=>x.id===openPrep.session);
+    document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>{out=b.dataset.out;document.querySelectorAll("[data-out]").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)})});
+    document.querySelectorAll("[data-ai]").forEach(b=>b.onclick=()=>{ai=+b.dataset.ai;document.querySelectorAll("[data-ai]").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)})});
+    $("fInt").onchange=e=>$("fIntWhy").classList.toggle("hide",!e.target.checked);
+    if($("fTask"))$("fTask").onchange=e=>{$("fNew").classList.toggle("hide",!!e.target.value);$("fTr").classList.toggle("hide",!!e.target.value)};
+    $("finForm").onsubmit=e=>{e.preventDefault();const b={minutes:+$("fMin").value,outcome:out,ai_level:ai,notes:$("fNotes").value,interrupted:$("fInt").checked,interruption:$("fIntWhy").value};
+      try{if(s)closeSession(P,s,b);
+        else{const tid=$("fTask").value,t=tid&&P.tasks.find(x=>x.id===tid),title=t?t.title:$("fTitle").value.trim();if(!title)throw new Error("Say what you worked on.");
+          closeSession(P,{id:rid("s"),aim:t?t.aim:"software",track:t?t.track:$("fTrack").value,task:t?t.id:null,title,started_at:new Date(Date.now()-b.minutes*6e4).toISOString(),timer:false},b)}
+        openPrep=null;if(history.state&&history.state.s)history.back();prepDone(s?"Saved.":"Time logged.")}catch(err){toast(err.message)}}}
+  else if(openPrep.kind==="review")document.querySelectorAll("[data-rvout]").forEach(b=>b.onclick=()=>{
+    try{const days=reviewDone(P,P.reviews.find(x=>x.id===openPrep.review),b.dataset.rvout);openPrep=null;if(history.state&&history.state.s)history.back();
+      prepDone(`Next review in ${days} day${days===1?"":"s"}.`)}catch(err){toast(err.message)}});
+  else if(openPrep.kind==="add")$("taskForm").onsubmit=e=>{e.preventDefault();const link=$("kLink").value.trim();
+    try{if(link&&!/^https?:\/\//i.test(link))throw new Error("A link starts with https://");
+      addTask({title:$("kTitle").value,track:$("kTrack").value,kind:$("kKind").value,minutes:Math.max(5,Math.min(600,+$("kMin").value||30)),difficulty:$("kDiff").value,
+        priority:$("kPri").value,links:link?[[link,link]]:[]});openPrep=null;if(history.state&&history.state.s)history.back();prepDone("Task added.")}catch(err){toast(err.message)}};
+  else{$("bTrack").onchange=e=>{bTrack=e.target.value;render()};
+    $("sheet").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.start){prepAct(()=>startTask(P,b.dataset.start),"Started.");openPrep=null;if(history.state&&history.state.s)history.back()}
+      else if(b.dataset.defer)prepAct(()=>deferTask(P,b.dataset.defer),"Deferred a day.");
+      else if(b.dataset.reject)prepAct(()=>saveTask({...P.tasks.find(x=>x.id===b.dataset.reject),status:"rejected"}),"Marked not relevant.")}}}
+setInterval(()=>{const c=$("tClock");if(!c)return;const P=prepData(),s=P&&openSessionP(P);if(s&&!timerOf(s).pausedAt)c.textContent=mmss(elapsed(s))},1000);
+
+
+/* ---------- the game (GAME_PLAN.md; rules in game.js, the same file the PC uses) ---------- */
+function gameOn(){const r=prepRows("prep_goals").find(x=>x.id==="settings:game");return !r||(r.data||{}).on!==false}
+function gameState(P){P=P||prepData();if(!P)return null;const a=P.aims.find(x=>x.id==="software")||P.aims[0]||{};
+  const g=Game.compute({sessions:prepRows("prep_sessions").map(r=>({...r.data,id:r.id,aim:r.aim,track:r.track})).filter(s=>!s.open),tasks:P.tasks,
+    attempts:prepRows("prep_attempts").map(r=>({...r.data,id:r.id,track:r.track})),reviews:prepRows("prep_reviews").map(r=>({...r.data,id:r.id,track:r.track})),
+    evidence:(D.meta.prep||{}).evidence||[],path:(D.meta.prep||{}).path,bosses:(D.meta.prep||{}).bosses,firsts:(D.meta.prep||{}).firsts,groups:a.groups,weekly:a.weekly,days:P.days,rows:prepRows("prep_xp")});
+  if(g.claimsNeeded.length){for(const id of g.claimsNeeded)putRow("prep_xp",id,null,null,{at:new Date().toISOString()});LS.set("queue",queue);flush().catch(()=>{})}
+  if(g.expNeeded.length){for(const r of g.expNeeded)putRow("prep_xp",r.id,null,null,r.data);LS.set("queue",queue);flush().catch(()=>{});
+    const last=g.expNeeded[g.expNeeded.length-1].data,pl=Game.PLACES.find(p=>p.id===last.place);tripsP.fresh=last;
+    setTimeout(()=>toast(`Your hero is back from ${pl.title}: +${last.coins} coins${last.find?", and a rare find!":""}`),0)}
+  return g}
+function heroCardP(){if(!gameOn())return "";const g=gameState();if(!g)return "";const p=Math.round(100*(g.xp-g.levelXp)/Math.max(1,g.nextXp-g.levelXp));
+  return `<div class="card herocard" id="tHero" role="button" tabindex="0" aria-label="Open your hero">${Game.heroSvg(g.age.id,56)}<div class="hs">
+    <b>${esc(g.age.title)}</b> <span class="meta">· level ${g.level}</span><div class="xpbar"><i style="--p:${p}%"></i></div>
+    <div class="meta" style="font-size:12.5px">${g.destination?(openSessionP(prepData())?"🧭 Out at ":"🧭 Next: ")+esc(g.destination.title):"🧭 Pick a trip in Hero"}</div></div>
+    <div style="text-align:right"><div class="coin">● ${g.coins}</div><div class="meta" style="font-size:12.5px">🔥 ${g.streak.daily} · ${g.streak.weekly} wk</div></div></div>`}
+function heroHtml(){if(!gameOn())return `<div class="empty"><b>The game is off</b>Turn it on under More. It kept counting meanwhile.</div>`;
+  const g=gameState();if(!g)return `<div class="empty"><b>Nothing yet</b>Your hero arrives with your PC's next sync.</div>`;
+  const tabs=`<div class="seg" role="group" aria-label="Hero" style="margin-bottom:12px">${[["overview","Hero"],["trips","Trips"],["ladders","Ladders"],["shop","Shop"],["training","Training"]].map(([k,l])=>`<button data-hv="${k}" class="${heroView===k?"on":""}" aria-pressed="${heroView===k}">${l}</button>`).join("")}</div><p class="coin" style="margin:-4px 0 10px">● ${g.coins} coins</p>`;
+  if(heroView!=="overview")return tabs+heroSub(g);
+  const p=Math.round(100*(g.xp-g.levelXp)/Math.max(1,g.nextXp-g.levelXp)),mx=Math.max(10,...Object.values(g.stats)),na=g.nextAge;
+  return `${tabs}<div class="hero-art">${Game.heroSvg(g.age.id,150)}</div>
+  <div class="card"><h3>${esc(g.age.title)} · level ${g.level}</h3><div class="xpbar"><i style="--p:${p}%"></i></div><p class="meta" style="margin:0">${g.nextXp-g.xp} XP to level ${g.level+1}</p>
+    ${na?`<p class="meta" style="margin:6px 0 0">Next age, <b>${esc(na.title)}</b>: level ${na.level}${na.competent?`, ${na.competent} topics Competent (now ${g.competent})`:""}${na.bosses?`, ${na.bosses} boss${na.bosses>1?"es":""}`:""}.</p>`:""}</div>
+  <div class="card" style="display:flex;justify-content:space-between;gap:10px"><div><div class="meta">Coins</div><div class="coin" style="font-size:20px">● ${g.coins}</div></div>
+    <div><div class="meta">Streak</div><div>🔥 ${g.streak.daily} d · ${g.streak.weekly} wk</div><div class="meta" style="font-size:12px">${g.streak.freezes} freeze${g.streak.freezes===1?"":"s"}</div></div>
+    <div><div class="meta">Morale</div><div style="font-size:20px">${g.morale}</div></div></div>
+  <div class="card"><h3>Stats</h3>${Game.STATS.map(s=>`<div class="stat"><span>${Game.STAT_TITLE[s]}</span><div class="xpbar"><i style="--p:${Math.round(100*g.stats[s]/mx)}%"></i></div><b style="text-align:right">${g.stats[s]}</b></div>`).join("")}</div>
+  ${questsP(g)}
+  <div class="card"><h3>Journal</h3>${g.log.length?g.log.slice(0,15).map(l=>`<div class="note"><span class="t">${esc(l.what)}</span><span class="meta">+${l.xp}</span>${l.coins?`<span class="coin">● ${l.coins}</span>`:""}</div>`).join(""):`<p class="meta" style="margin:0">Finish a session and your hero starts growing.</p>`}</div>${trophiesP(g)}`}
+
+
+let heroView=LS.get("heroview","overview");
+const LVLP={"not started":"Not started",learning:"Learning",practicing:"Practicing",competent:"Competent",strong:"Strong"};
+function pathP(g){const P=(D.meta.prep||{}).path;if(!P)return "";const ev=new Map(((D.meta.prep||{}).evidence||[]).map(e=>[e.key,e])),gp=new Map((g.path||[]).map(l=>[l.id,l]));
+  return `<div class="card" id="pathCard"><h3>Your study path</h3><p class="meta" style="margin:0 0 8px;font-size:13px">+${Math.round((Game.PATH_BONUS-1)*100)}% XP and coins for work on the current stage or an earlier one. Jumping ahead still counts, without the bonus. Reviews are always fine.</p>
+  ${P.lanes.map(l=>{const cur=(gp.get(l.id)||l).current,s=l.stages[cur];return `<p style="margin:10px 0 4px"><b>${esc(l.title)}</b> <span class="meta">· stage ${Math.min(cur+1,l.stages.length)} of ${l.stages.length}${s?": "+esc(s.title):""}</span></p>
+    ${s?`<p class="meta" style="margin:0 0 6px;font-size:13px">${esc(s.why)}</p><div class="tags">${s.topics.map(k=>{const e=ev.get(k)||{title:k,level:"not started"};return `<span class="tag ${["practicing","competent","strong"].includes(e.level)?"ok":""}">${esc(e.title)} · ${LVLP[e.level]}</span>`}).join("")}</div>`:`<p class="meta">Every stage cleared.</p>`}`}).join("")}</div>`}
+function expLogP(e,anim){const pl=Game.PLACES.find(p=>p.id===e.place)||{title:e.place};
+  return `<div class="card"><h3>${e.free?"Scout":"Expedition"}: ${esc(pl.title)}</h3><p class="meta" style="margin:0 0 4px;font-size:12.5px">${e.ok?"Success":"Retreated"} · ${e.chance}% chance</p>
+  <ul class="explog ${anim?"anim":""}">${(e.events||[]).map((x,i)=>`<li style="animation-delay:${i*.45}s">${esc(x)}</li>`).join("")}</ul></div>`}
+function questsP(g){const left=2-g.questSwaps;
+  return `<div class="card" id="questCard"><h3>This week's quests</h3>${g.quests.map(q=>`<div class="row2"><div class="grow"><div>${esc(q.title)}</div><div class="meta" style="font-size:12.5px">${q.have}/${q.need} · ● ${q.coins}</div></div>
+    ${q.done?`<span class="tag ok">Done</span>`:q.accepted?`<span class="tag">Accepted</span>`:`<button class="btn sm primary" data-qacc="${q.id}">Accept</button>${left>0?`<button class="btn sm" data-qswap="${q.id}">Swap</button>`:""}`}</div>`).join("")}</div>`}
+function questSaveP(g,acc,swap){const cur=(prepRows("prep_xp").find(r=>r.id==="quests:"+g.questWeek)||{}).data||{};
+  const d={accepted:[...new Set([...(cur.accepted||[]),...(acc?[acc]:[])])],swapped:[...new Set([...(cur.swapped||[]),...(swap?[swap]:[])])],at:new Date().toISOString()};
+  prepAct(()=>putRow("prep_xp","quests:"+g.questWeek,null,null,d),acc?"Quest accepted.":"Swapped.")}
+function trophiesP(g){return `<div class="card"><h3>Trophies</h3><p class="meta" style="margin:0 0 6px;font-size:13px">Bosses ${g.bossList.filter(b=>b.passed).length} of ${g.bossList.length} · achievements ${g.achievements.filter(a=>a.at).length} of ${g.achievements.length}</p>
+  <div class="tags">${g.bossList.filter(b=>b.passed).map(b=>`<span class="tag warn">🏆 ${esc(b.title)}</span>`).join("")}${g.achievements.map(a=>`<span class="tag ${a.at?"ok":""}" title="${esc(a.how)}">${a.at?"🏅 ":""}${esc(a.title)}</span>`).join("")}</div></div>`}
+function bossFormP(b){return `<div class="card" id="bossForm"><h3>${esc(b.title)}</h3><p style="margin:0 0 6px">${esc(b.task)}</p><p class="meta" style="font-size:13px;margin:0 0 8px">${b.minutes} min limit · AI help up to level ${b.max_ai}. Do it, then log it honestly.</p>
+  ${b.criteria.map((c,i)=>`<label class="row2" style="gap:10px"><input type="checkbox" class="check" data-crit="${i}"><span class="grow">${esc(c)}</span></label>`).join("")}
+  <div class="row2" style="gap:10px"><label class="grow">Minutes<input type="number" id="bMin" class="input" min="1"></label><label class="grow">AI help<select id="bAi" class="input">${["0 none","1 explain","2 some code","3 most"].map((x,i)=>`<option value="${i}">${x}</option>`).join("")}</select></label></div>
+  <label>Notes<textarea id="bNotes" class="input" rows="2"></textarea></label><button class="btn block primary" id="bLog" data-bossid="${b.id}" style="margin-top:8px">Log the result</button></div>`}
+function bossLogP(g,b){const crit=[...document.querySelectorAll("#bossForm [data-crit]:checked")].map(x=>+x.dataset.crit),min=+$("bMin").value,ai=+$("bAi").value,notes=$("bNotes").value;
+  const r=Game.bossCheck(b,crit,min,ai),at=new Date().toISOString();if(min<=0)return toast("Say how long it took.");
+  /* the same as prep/plan.py boss_log */
+  prepAct(()=>{putRow("prep_attempts",rid("a"),"software",b.track,{title:"Boss: "+b.challenge,ref:"boss:"+b.id,topic:b.topic,kind:b.kind,result:r.passed?"alone":"hints",ai_level:ai,minutes:min,errors:[],
+      what_wrong:"",learned:notes,session:null,source:{type:"boss",ref:b.id},at});
+    if(r.passed)putRow("prep_xp","claim:boss:"+b.id,null,null,{at,minutes:min,ai_level:ai,notes});
+    else putReview({id:rid("r"),aim:"software",track:b.track,kind:"mistake",title:"Boss: "+b.challenge,ref:"boss:"+b.id,topic:b.topic,step:0,due:today(),notes,status:"active",
+      prompt:"Retry it without looking at your notes or the solution.",history:[],created_at:at})},
+    r.passed?"Boss defeated!":"Not this time: "+r.why.join(", ")+". Logged as a retry.");
+  tripsP.fight=r.passed?b.id:null;bossOpen=null}
+let bossOpen=null;
+function tripsP(g){const fresh=tripsP.fresh;tripsP.fresh=null;
+  return `<p class="meta" style="margin:0 0 10px;font-size:13px">Your hero sets out each time you study (10+ min) and comes back when you finish. Coins and rare finds, never XP. Nothing is ever lost.</p>
+  <button class="btn block ${g.scoutedToday?"":"primary"}" id="scoutBtn" ${g.scoutedToday||!g.destination?"disabled":""}>${g.scoutedToday?"Scouted today":g.destination?"Scout "+esc(g.destination.title)+" (free, once a day)":"Pick a destination first"}</button>
+  ${fresh?`<div style="margin-top:12px">${expLogP(fresh,true)}</div>`:""}
+  ${Game.REGIONS.filter((r,ri)=>ri<=g.ageIndex+1).map((r,ri)=>`<div class="card" style="margin-top:12px"><h3>${esc(r.title)}</h3>${Game.PLACES.filter(p=>p.ri===ri).map(p=>{const cg=Game.canGo(g,p),dest=g.destination&&g.destination.id===p.id;
+    return `<div class="row2"><div class="grow"><div>${esc(p.title)}</div><div class="meta" style="font-size:12.5px">${Game.STAT_TITLE[p.stat]} · ${cg.ok?`chance ${Math.round(Game.chance(g,p)*100)}%`:esc(cg.why)}</div></div>
+      ${dest?`<span class="tag ok">Destination</span>`:cg.ok?`<button class="btn sm" data-dest="${p.id}">Go</button>`:""}</div>`}).join("")}
+    ${(()=>{const b=g.bossList.find(x=>x.region===r.id);if(!b)return "";return `<div class="row2"><div class="grow"><div>${esc(b.title)}</div><div class="meta" style="font-size:12.5px">Boss · ${esc(b.challenge)} (real)${ri>g.ageIndex?" · opens in the "+esc(Game.AGES[ri].title)+" age":""}</div></div>
+      ${b.passed?`<button class="btn sm" data-fight="${b.id}">Replay</button>`:ri<=g.ageIndex?`<button class="btn sm primary" data-boss="${b.id}">Take on</button>`:""}</div>
+      ${bossOpen===b.id?bossFormP(b):""}${tripsP.fight===b.id?`<ul class="explog anim">${Game.bossFight(g,b).map((x,i)=>`<li style="animation-delay:${i*.5}s">${esc(x)}</li>`).join("")}</ul>`:""}`})()}</div>`).join("")}
+  ${g.exps.slice(0,5).map(e=>expLogP(e,false)).join("")}`}
+function heroSub(g){
+  if(heroView==="trips")return tripsP(g);
+  if(heroView==="ladders")return Object.entries(Game.LADDERS).map(([k,l])=>{const cur=g.ladder[k],next=l.steps[cur+1],nx=next&&{ladder:k,step:cur+1,...next},cb=nx&&Game.canBuy(g,nx);
+    return `<div class="card"><h3>${esc(l.title)}</h3><p style="margin:0 0 4px">Now: <b>${esc(l.steps[cur].title)}</b>${k==="rank"?` · wage ×${l.steps[cur].wage}`:""}</p><p class="meta" style="margin:0 0 8px;font-size:13px">${esc(l.perk)}</p>
+      ${next?`<button class="btn block ${cb.ok?"primary":""}" data-buy="${esc(next.id)}" ${cb.ok?"":"disabled"}>${esc(next.title)} · ● ${next.price}</button>${cb.ok?"":`<p class="meta" style="margin:6px 0 0;font-size:13px">${esc(cb.why)}</p>`}`:`<p class="meta" style="margin:0">The top of this ladder.</p>`}</div>`}).join("");
+  if(heroView==="shop")return `<p class="meta" style="margin:0 0 10px">Gear helps on expeditions only. Coins come from your work.</p>`+Game.AGES.map((a,i)=>`<div class="card"><h3>${esc(a.title)} set</h3>${Game.GEAR.filter(x=>x.age===i&&(!x.find||g.owned.has(x.id))).map(it=>{
+      const own=g.owned.has(it.id),worn=g.equip[it.slot]===it.id,cb=Game.canBuy(g,it);
+      return `<div class="row2"><div class="grow"><div>${esc(it.title)}</div><div class="meta" style="font-size:12.5px">${esc(it.slotTitle)} · ${Object.entries(it.bonus).filter(([,n])=>n).map(([s,n])=>`+${n} ${Game.STAT_TITLE[s]}`).join(", ")}${!own&&!cb.ok?" · "+esc(cb.why):""}</div></div>
+        ${own?(worn?`<span class="tag ok">Wearing</span>`:`<button class="btn sm" data-wear="${esc(it.id)}">Wear</button>`):`<button class="btn sm" data-buy="${esc(it.id)}" ${cb.ok?"":"disabled"}>● ${it.price}</button>`}</div>`}).join("")}</div>`).join("");
+  if(heroView==="training")return pathP(g)+`<div class="card"><h3>Skill tree</h3><p class="meta" style="margin:0 0 10px">Your real topics as a game skill tree. A topic lights up with what you've shown (never with ticks): bronze, silver, then gold. A pulsing ring means ready to take; a lock means what it builds on isn't at Practicing yet (never enforced). Drag to move, pinch to zoom, tap a topic.</p><div id="stMount"></div></div>`;
+  return ""}
+function mountTreeP(){const el=document.getElementById("stMount");if(!el)return;const M=D.meta.prep||{},evl=M.evidence||[],P=prepData();
+  SkillTree.mount(el,{id:"phone",topics:evl,after:M.tree||{},ev:Object.fromEntries(evl.map(x=>[x.key,x])),tracks:P?P.aims[0].tracks:[],labels:LVLP,track:LS.get("treetrack",""),hero:M.hero,names:LS.get("treenames","hero")},
+    {onTrack:k=>LS.set("treetrack",k),onNames:v=>LS.set("treenames",v),onTrain:stTrainP})}
+function stTrainP(k){const M=D.meta.prep||{},P=prepData(),pv=progView(),have=new Set(P.tasks.filter(x=>!["done","rejected"].includes(x.status)).map(x=>x.item).filter(Boolean));
+  const c=((M.train||{})[k]||[]).find(x=>!isDone(pv,x.item)&&!have.has(x.item));
+  if(!c)return toast("Nothing new to train here until your PC syncs again, or everything in it is done.");
+  const b={};for(const f of ["title","track","topic","item","kind","minutes","difficulty","links"])if(c[f]!=null)b[f]=c[f];
+  prepAct(()=>addTask({...b,aim:"software",status:"ready",source:{type:"train",ref:k}}),"Added to your backlog, ready: "+c.title)}
+function bindHero(){mountTreeP();const m=$("main");m.onclick=e=>{if(e.target.closest("#stMount"))return;const v=e.target.closest("[data-hv]");if(v){heroView=v.dataset.hv;LS.set("heroview",heroView);render();return}
+  const b=e.target.closest("button");if(!b)return;const g=gameState();
+  if(b.dataset.buy){const it=Game.ladderItems().concat(Game.GEAR).find(x=>x.id===b.dataset.buy),cb=Game.canBuy(g,it);if(!cb.ok)return toast(cb.why);
+    const r=Game.buyRow(it);prepAct(()=>putRow("prep_xp",r.id,null,null,r.data),"Bought: "+it.title+".")}
+  else if(b.dataset.qacc)questSaveP(g,b.dataset.qacc,null);
+  else if(b.dataset.qswap)questSaveP(g,null,b.dataset.qswap);
+  else if(b.dataset.boss){bossOpen=bossOpen===b.dataset.boss?null:b.dataset.boss;tripsP.fight=null;render()}
+  else if(b.dataset.fight){tripsP.fight=b.dataset.fight;render()}
+  else if(b.id==="bLog")bossLogP(g,g.bossList.find(x=>x.id===b.dataset.bossid));
+  else if(b.dataset.dest){const pl=Game.PLACES.find(p=>p.id===b.dataset.dest);prepAct(()=>putRow("prep_xp","equip:expedition",null,null,{item:pl.id,at:new Date().toISOString()}),"Destination: "+pl.title+".")}
+  else if(b.id==="scoutBtn"){const id=Game.scoutId(),res=Object.assign(Game.resolve(g,g.destination.id,id,0,true),{at:new Date().toISOString()});tripsP.fresh=res;prepAct(()=>putRow("prep_xp",id,null,null,res),"Scouting "+g.destination.title+".")}
+  else if(b.dataset.wear){const it=Game.GEAR.find(x=>x.id===b.dataset.wear);prepAct(()=>putRow("prep_xp","equip:"+it.slot,null,null,{item:it.id,at:new Date().toISOString()}),"Wearing: "+it.title+".")}}}
+
+
+/* ---------- Prep (phase 4): readiness, questions, projects, stories, library; the same forms and checks as the PC (library.js) ---------- */
+let libEdit=null,pqf={type:"",status:"",q:""};
+const libRows=type=>prepRows("prep_library").map(r=>({...r.data,id:r.id})).filter(x=>!type||x.type===type);
+const pTopics=()=>((D.meta.prep||{}).evidence||[]).map(e=>({key:e.key,title:e.title,track:e.track}));
+const pTopicT=k=>(pTopics().find(o=>o.key===k)||{}).title||k||"";
+const pAttempts=()=>prepRows("prep_attempts").map(r=>({...r.data,id:r.id,track:r.track}));
+function libEditorP(){if(!libEdit)return "";const it=libEdit.id?libRows().find(x=>x.id===libEdit.id)||{}:libEdit.seed||{};
+  const hint=libEdit.type==="story"&&it.id?Lib.storyGaps(it):libEdit.type==="project"&&it.id?Lib.explainMissing(it,pAttempts()):[];
+  return `<div class="card" id="libEditor"><h3>${it.id?esc(it.title):"New "+libEdit.type}</h3>${hint.length?`<p class="meta" style="font-size:13px;margin:0 0 8px">${libEdit.type==="story"?"Still needs":"For \"can explain\""}: ${hint.map(esc).join("; ")}</p>`:""}
+    ${Lib.form(libEdit.type,it,pTopics(),"input")}<div class="row2" style="gap:8px"><button class="btn primary grow" id="libSave">Save</button><button class="btn" id="libCancel">Cancel</button>${it.id?`<button class="btn" id="libDel">Delete</button>`:""}</div></div>`}
+function libSaveP(){const box=$("libEditor"),b=Lib.read(box,libEdit.type),old=libEdit.id?libRows().find(x=>x.id===libEdit.id):null;
+  for(const k of ["job","idea"])if(libEdit.seed&&libEdit.seed[k]&&!(k in b))b[k]=libEdit.seed[k];
+  if(!b.title)return toast("Give it a title.");
+  if(b.url&&!/^https?:\/\//i.test(b.url))return toast("Links must start with http:// or https://");
+  const id=old?old.id:rid({resource:"r",story:"st",project:"pj",question:"q",interview:"iv"}[libEdit.type]),d={...(old||{created_at:new Date().toISOString()}),...b,updated_at:new Date().toISOString()};delete d.id;
+  if(libEdit.type==="project"&&d.state==="can explain"){const miss=Lib.explainMissing({...d,id},pAttempts());if(miss.length)return toast("Can explain needs: "+miss.join(", "))}
+  libEdit=null;prepAct(()=>putRow("prep_library",id,"software",null,d),"Saved.")}
+function readinessP(){const R=(D.meta.prep||{}).readiness||[];
+  return `<p class="meta" style="margin:0 0 10px;font-size:13px">From what you've shown (attempts, reviews, explanations), not ticks or time. Untested areas say "not assessed". Updated with each PC sync. ◆ your confidence · | a week ago.</p>`+
+  R.map(r=>`<div class="card"><h3>${esc(r.title)}</h3>${r.areas.map(a=>`<div style="margin:8px 0"><div class="row2"><span class="grow">${esc(a.title)}</span><span class="meta" style="font-size:12.5px">${esc(a.label)}${a.id!=="comms"&&a.tested!=null?` · ${a.tested}/${a.topics} tested`:""}</span></div>
+    <div class="rd-bar ${a.level==null?"na":""}" title="${esc(a.title)}: ${esc(a.label)}">${a.level!=null?`<i style="width:${a.level/4*100}%"></i>`:""}${a.was!=null?`<span class="was" style="left:${a.was/4*100}%"></span>`:""}${a.confidence!=null?`<span class="conf" style="left:${(a.confidence-1)/4*100}%"></span>`:""}</div>
+    ${a.next?`<div class="meta" style="font-size:12.5px;margin-top:3px">Next: ${esc(a.next.title)}${a.changes.length?" · changed: "+esc(a.changes[0]):""}</div>`:""}</div>`).join("")}</div>`).join("")}
+function questionsP(){const m=D.meta.prep||{},all=Lib.bank(m.bank||[],libRows("question"),pAttempts(),prepRows("prep_reviews").map(r=>r.data)),f=pqf;
+  const list=all.filter(q=>(!f.type||q.type===f.type)&&(!f.status||(f.status==="new"?!q.attempts:f.status==="tried"?q.attempts&&!q.alone:q.alone>0))&&(!f.q||q.title.toLowerCase().includes(f.q.toLowerCase())));
+  return `${libEditorP()}<div class="row2" style="gap:8px;flex-wrap:wrap"><select class="input grow" id="pqType"><option value="">All types</option>${Lib.C.question_types.map(x=>`<option ${f.type===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <select class="input grow" id="pqStatus"><option value="">Any record</option>${[["new","Not tried"],["tried","Tried"],["alone","Solved alone"]].map(([v,l])=>`<option value="${v}" ${f.status===v?"selected":""}>${l}</option>`).join("")}</select></div>
+    <input class="input" id="pqQ" placeholder="Search" value="${esc(f.q)}" style="margin:8px 0"><button class="btn block" data-lnew="question">Add your own question</button>
+    <p class="meta" style="font-size:12.5px">${list.length} of ${all.length}. Practise from Today or your PC; your record shows here.</p>
+    <div class="card">${list.slice(0,50).map(q=>`<div class="note"><span class="t">${q.url?`<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.title)}</a>`:esc(q.title)}<br><span class="meta" style="font-size:12px">${esc(q.type)} · ${esc(pTopicT(q.topic))}${(q.companies||[]).length?" · "+q.companies.slice(0,3).map(esc).join(", "):""}<br>${q.attempts?`${q.attempts} tries · ${q.alone} alone`:"Not tried yet"}</span></span>${q.builtin?"":`<button class="btn sm" data-ledit="${esc(q.id)}">Edit</button>`}</div>`).join("")}</div>`}
+function projectsP(){const ps=libRows("project"),ideas=(D.meta.prep||{}).ideas||[];
+  return `${libEditorP()}<button class="btn block primary" data-lnew="project">New project</button>
+  ${ideas.length?`<div class="tags" style="margin:8px 0">${ideas.map(i=>`<button class="tag" data-pidea="${esc(i.id)}">+ ${esc(i.title.split(" (")[0])}</button>`).join("")}</div>`:""}
+  ${Lib.C.project_states.map(g=>{const xs=ps.filter(p=>p.state===g);return xs.length?`<h3 style="margin:14px 0 6px;text-transform:capitalize">${esc(g)}</h3>${xs.map(p=>{const miss=Lib.explainMissing(p,pAttempts());
+    return `<div class="card"><div class="row2"><b class="grow">${esc(p.title)}</b><button class="btn sm" data-ledit="${esc(p.id)}">Open</button></div>${g!=="can explain"&&miss.length?`<p class="meta" style="font-size:12.5px;margin:4px 0 0">For "can explain": ${miss.map(esc).join("; ")}</p>`:""}</div>`}).join("")}`:""}).join("")}`}
+function storiesP(){const ss=libRows("story");
+  return `${libEditorP()}<p class="meta" style="font-size:13px;margin:0 0 8px">Your real experiences in STAR form. The app shows what's missing; it never writes a story for you.</p><button class="btn block primary" data-lnew="story">New story</button>
+  ${ss.map(s=>{const g=Lib.storyGaps(s);return `<div class="card" style="margin-top:10px"><div class="row2"><b class="grow">${esc(s.title)}</b><button class="btn sm" data-ledit="${esc(s.id)}">Open</button></div><p class="meta" style="font-size:12.5px;margin:4px 0 0">${g.length?"Still needs: "+g.map(esc).join("; "):"Complete."}</p></div>`}).join("")}`}
+function interviewsP(){const xs=libRows("interview").sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+  return `${libEditorP()}<p class="meta" style="font-size:13px;margin:0 0 8px">What they asked and how it went. Weak topics come back as reviews after your PC's next sync.</p><button class="btn block primary" data-lnew="interview">Log an interview</button>
+  ${xs.map(x=>`<div class="card" style="margin-top:10px"><div class="row2"><b class="grow">${esc(x.title)}</b><button class="btn sm" data-ledit="${esc(x.id)}">Open</button></div>
+    <p class="meta" style="font-size:12.5px;margin:4px 0 0">${esc(x.at||"")} · ${esc(x.kind)} · went ${esc(x.went)}${x.round?" · "+esc(x.round):""}</p></div>`).join("")}`}
+function libraryP(){const rs=libRows("resource");
+  return `${libEditorP()}<button class="btn block primary" data-lnew="resource">Add a resource</button>${Lib.C.resource_status.map(st=>{const xs=rs.filter(r=>r.status===st);return xs.length?`<h3 style="margin:14px 0 6px;text-transform:capitalize">${esc(st)}</h3>${xs.map(r=>`<div class="card"><div class="row2"><span class="grow">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<br><span class="meta" style="font-size:12px">${esc(r.kind)} · ${esc(pTopicT(r.topic))}</span></span><button class="btn sm" data-ledit="${esc(r.id)}">Open</button></div></div>`).join("")}`:""}).join("")}`}
+function bindLib(){const m=$("main");
+  m.querySelectorAll("[data-lnew]").forEach(b=>b.onclick=()=>{libEdit={type:b.dataset.lnew};render();scrollTo(0,0)});
+  m.querySelectorAll("[data-ledit]").forEach(b=>b.onclick=()=>{const it=libRows().find(x=>x.id===b.dataset.ledit);libEdit={type:it.type,id:it.id};render();scrollTo(0,0)});
+  m.querySelectorAll("[data-pidea]").forEach(b=>b.onclick=()=>{const i=((D.meta.prep||{}).ideas||[]).find(x=>x.id===b.dataset.pidea);libEdit={type:"project",seed:{title:i.title,idea:i.id}};render();scrollTo(0,0)});
+  if($("libSave"))$("libSave").onclick=libSaveP;
+  if($("libCancel"))$("libCancel").onclick=()=>{libEdit=null;render()};
+  if($("libDel"))$("libDel").onclick=()=>{const it=libRows().find(x=>x.id===libEdit.id);libEdit=null;prepAct(()=>putRow("prep_library",it.id,"software",null,(({id,...d})=>d)(it),true),"Deleted.")};
+  [["pqType","type"],["pqStatus","status"]].forEach(([id,k])=>{if($(id))$(id).onchange=()=>{pqf[k]=$(id).value;render()}});
+  if($("pqQ"))$("pqQ").oninput=()=>{pqf.q=$("pqQ").value;const pos=$("pqQ").selectionStart;render();$("pqQ").focus();$("pqQ").setSelectionRange(pos,pos)}}
+
+
+/* ---------- Reminders (phase 5): settings (synced, shared with the PC), this phone's notifications, today's list ---------- */
+const remSettings=()=>(prepRows("prep_goals").find(x=>x.id==="settings:reminders")||{}).data||{};
+function remInput(){const goals=prepRows("prep_goals"),days={};for(const r of goals)if(r.id.startsWith("day:"))days[r.id.slice(4)]=r.data;
+  return {settings:remSettings(),days,weekdays:(goals.find(r=>r.id==="weekdays")||{}).data||{},sessions:prepRows("prep_sessions").map(r=>r.data),
+    reviews:prepRows("prep_reviews").map(r=>r.data),tasks:prepRows("prep_tasks").map(r=>({...r.data,id:r.id})),jobs:jobsView()}}
+const pushKey=()=>((D.meta||{}).push||{}).key;
+const iosNeedsHome=()=>/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone;
+let remSub=null;
+async function remSubState(){try{const reg=await navigator.serviceWorker.getRegistration();remSub=reg&&reg.pushManager?await reg.pushManager.getSubscription():null}catch(e){remSub=null}}
+function remindersCard(){const s=Rem.settings(remSettings()),list=Rem.today(remInput(),new Date());
+  const can="serviceWorker" in navigator&&"PushManager" in window;
+  const phone=!pushKey()?`<p class="meta" style="margin:0">Notifications need the cloud sender: run the setup SQL again and deploy the reminders function (your PC's Settings → Cloud and phone shows how). Your settings save meanwhile.</p>`
+    :iosNeedsHome()?`<p class="meta" style="margin:0">On iPhone, notifications work only from the home-screen app: Safari → Share → Add to Home Screen, then open it from there.</p>`
+    :!can?`<p class="meta" style="margin:0">This browser can't receive notifications.</p>`
+    :remSub?`<p class="meta" style="margin:0 0 8px">This phone gets your reminders.</p><button class="btn block" id="remOff">Stop them on this phone</button>`
+    :`<button class="btn primary block" id="remOn">Allow notifications on this phone</button>`;
+  return `<div class="card" id="remCard"><h3>Reminders</h3><p class="meta" style="margin:0 0 10px">To help you remember and come back, never to pile up. You choose what, when and how many; nothing in quiet hours.</p>
+    ${Rem.form(s,"input")}<button class="btn block" id="remSave">Save reminder settings</button>
+    <h3 style="margin:16px 0 6px">This phone</h3>${phone}
+    <h3 style="margin:16px 0 6px">Today${s.on?"":" (if they were on)"}</h3>${list.length?list.map(r=>`<div class="note"><span class="t"><b>${esc(Rem.when(r,s))}</b> ${esc(r.title)}<br><span class="meta" style="font-size:12.5px">${esc(r.body)}</span></span></div>`).join(""):`<p class="meta" style="margin:0">Nothing today.</p>`}</div>`}
+function bindReminders(){if(!$("remCard"))return;
+  $("remSave").onclick=()=>{const b=Rem.read($("remCard")),bad=Rem.problems(b);if(bad.length)return toast(bad[0]);
+    prepAct(()=>putRow("prep_goals","settings:reminders",null,null,b),b.on?"Reminders saved.":"Saved; reminders are off.")};
+  if($("remOn"))$("remOn").onclick=async()=>{try{
+      if(await Notification.requestPermission()!=="granted")return toast("Notifications weren't allowed. You can allow them in the phone's settings.");
+      const reg=await navigator.serviceWorker.ready;
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Rem.unb64u(pushKey())});
+      const j=sub.toJSON();await rest("push_subscriptions?on_conflict=endpoint",{method:"POST",body:{endpoint:j.endpoint,keys:j.keys},headers:{Prefer:"resolution=ignore-duplicates,return=minimal"}});
+      remSub=sub;toast("This phone will get your reminders.");render()}catch(e){toast("Couldn't turn notifications on: "+e.message)}};
+  if($("remOff"))$("remOff").onclick=async()=>{try{const ep=remSub.endpoint;await remSub.unsubscribe();
+      await rest("push_subscriptions?endpoint=eq."+encodeURIComponent(ep),{method:"DELETE"});remSub=null;toast("Stopped on this phone.");render()}catch(e){toast("Couldn't stop them: "+e.message)}}}
+
+
+/* ---------- job-search additions (phase 6): settings (synced, shared with the PC), apply today, no reply, results ---------- */
+const jsSettings=()=>JobSearch.settings((prepRows("prep_goals").find(x=>x.id==="settings:jobsearch")||{}).data);
+const jsOn=()=>!!(D.meta&&D.meta.prep)&&jsSettings().on;
+function jsTopHtml(){if(!jsOn()||fStatus!=="active"||fQuery)return "";const s=jsSettings(),js=jobsView(),q=JobSearch.applyToday(js,s),gh=JobSearch.ghosted(js,s);
+  const row=(j,btns,lab)=>`<div class="note"><span class="t"><a href="#" data-open="${j.id}">${esc(j.title)}</a><br><span class="meta" style="font-size:12.5px">${esc(j.company)}${lab?"":` · score ${j.score}`} · ${esc(lab||(JobSearch.age(j)||{}).label||"")}</span></span>${btns}</div>`;
+  return `${q.length?`<div class="card" id="applyToday"><h3>Apply today (${q.length})</h3><p class="meta" style="margin:0 0 6px;font-size:13px">Fresh postings at your score or above, one per company. Applying early counts most.</p>
+    ${q.map(j=>row(j,`<button class="btn sm" data-jsapp="${j.id}">Applied</button>`)).join("")}</div>`:""}
+  ${gh.length?`<div class="card" id="noReply"><h3>No reply after ${s.ghost_days} days (${gh.length})</h3>${gh.map(j=>row(j,`<span style="display:flex;flex-direction:column;gap:4px"><button class="btn sm" data-jsfu="${j.id}">Follow up today</button><button class="btn sm" data-jsnr="${j.id}">No reply</button></span>`,"applied "+fmtDate(j.applied_at))).join("")}</div>`:""}`}
+function jsBadges(j){if(!jsOn())return "";const a=JobSearch.age(j),rp=JobSearch.reposted(jobsView()).get(JobSearch.simKey(j)),bf=JobSearch.before(j,jobsView());
+  return `${a?`<span class="tag ${a.days<=jsSettings().fresh_days?"ok":""}">${esc(a.label)}</span>`:""}${rp?`<span class="tag warn" title="The same title here, posted ${rp} separate times">reposted ${rp}×</span>`:""}
+    ${bf.length?`</div><p class="meta" style="margin:-4px 0 12px;font-size:13px">You applied to <b>${esc(bf[0].title)}</b> here on ${esc(fmtDate(bf[0].applied_at))} (status: ${esc(bf[0].status)})${bf.length>1?` and ${bf.length-1} more`:""}.</p><div>`:""}`}
+function resultsCard(){if(!jsOn())return "";const f=JobSearch.funnel(jobsView(),jsSettings()),r=((D.meta||{}).jobsearch||{}).reply||{},P=JobSearch.pct,a=f.all;
+  const line=x=>`${x.applied} applied · ${P(x.replied,x.applied)} replied · ${P(x.interview,x.applied)} interview · ${P(x.offer,x.applied)} offer`;
+  return `<div class="card" id="resultsCard"><h3>Results</h3>${a.applied?`<p style="margin:0 0 8px">${line(a)}</p>`:`<p class="meta" style="margin:0">Nothing applied yet: results start with your first application.</p>`}
+    ${a.applied?Object.entries(f.splits).map(([n,rows])=>`<p class="meta" style="margin:10px 0 4px;font-weight:600">${esc(n)}</p>${rows.map(x=>`<div class="meta" style="font-size:13px">${esc(x.key)}: ${x.enough?line(x):`${x.applied} applied (not enough yet: from ${jsSettings().min_split})`}</div>`).join("")}`).join(""):""}
+    ${Object.keys(f.rejections).length?`<p class="meta" style="margin:10px 0 4px;font-weight:600">Rejections</p><div class="meta" style="font-size:13px">${Object.entries(f.rejections).map(([k,n])=>`${esc(k)}: ${n}`).join(" · ")}</div>`:""}
+    <p class="meta" style="margin:10px 0 0;font-size:13px">${r.enough?`Replies take ${r.median} days (median)${r.slowest&&r.slowest.length?"; slowest: "+r.slowest.map(([c,d])=>`${esc(c)} ${d} d`).join(", "):""}.`:`Time to reply shows from 5 replies (${r.replies||0} so far).`}</p></div>`}
+function jsSettingsCard(){if(!(D.meta&&D.meta.prep))return "";const s=jsSettings();
+  const num=(k,l,lo,hi)=>`<label class="lf"><span>${l}</span><input class="input" type="number" min="${lo}" max="${hi}" data-js="${k}" value="${s[k]}" style="width:90px"></label>`;
+  return `<div class="card" id="jsCard"><h3>Job search</h3><label style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input type="checkbox" class="check" data-js="on" ${s.on?"checked":""}> Job search additions on</label>
+    <p class="meta" style="margin:0 0 10px;font-size:13px">Turn on when you're ready to apply: the apply-today list, the no-reply check, results, freshness and reposted tags, and a follow-up date when you mark a job Applied.</p>
+    ${num("today_size","Apply today: up to",1,20)}${num("fresh_days","Fresh: posted within (days)",1,14)}${num("min_score","Lowest score for apply today",0,40)}${num("follow_up_days","Follow up after (days)",1,30)}${num("ghost_days","No-reply check after (days)",7,90)}
+    <button class="btn block" id="jsSave">Save</button></div>`}
+let qTimer=0;
+function bindJobsList(){document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{fStatus=b.dataset.f;LS.set("fstatus",fStatus);render()});
+  const s=$("sort");if(s)s.onchange=()=>{sortBy=s.value;LS.set("sort",sortBy);render()};
+  document.querySelectorAll(".job").forEach(bindSwipe)}
+function bindJobSearch(){const m=$("main");
+  m.querySelectorAll("[data-open]").forEach(a=>a.onclick=e=>{e.preventDefault();openJob=+a.dataset.open;history.pushState({s:1},"");render()});
+  m.querySelectorAll("[data-jsapp]").forEach(b=>b.onclick=()=>{const j=jobsView().find(x=>x.id===+b.dataset.jsapp);markApplied(j)});
+  m.querySelectorAll("[data-jsfu]").forEach(b=>b.onclick=()=>{edit("job",+b.dataset.jsfu,"follow_up",today());toast("Follow-up set for today.")});
+  m.querySelectorAll("[data-jsnr]").forEach(b=>b.onclick=()=>{const id=+b.dataset.jsnr;edit("job",id,"status","Rejected");edit("job",id,"skip_reason","No reply");toast("Marked: no reply.")});
+  if($("jsSave"))$("jsSave").onclick=()=>{const box=$("jsCard"),o={on:box.querySelector('[data-js="on"]').checked};
+    box.querySelectorAll('input[type="number"][data-js]').forEach(i=>o[i.dataset.js]=parseInt(i.value,10));
+    const bad=JobSearch.problems(o);if(bad.length)return toast(bad[0]);const old=(prepRows("prep_goals").find(x=>x.id==="settings:jobsearch")||{}).data||{};
+    prepAct(()=>putRow("prep_goals","settings:jobsearch",null,null,{...old,...o}),o.on?"Job search on.":"Saved.")};
+  if($("tPortals"))$("tPortals").onclick=()=>prepAct(()=>putRow("prep_goals","portals:"+today(),null,null,{done:true}),"Portal round done.")}
+function briefP(j){const b=((((D.meta||{}).jobsearch||{}).briefs)||{})[j.id];if(!b||!jsOn())return "";
+  return `<div class="card" id="briefCard"><h3>Prep brief</h3><p style="margin:0 0 6px;font-size:14px"><b>Topics the posting names:</b> ${b.topics.length?b.topics.map(x=>`${esc(x.title)} (${x.pct}%)`).join(", "):"none recognised"}</p>
+    ${b.company_prep?`<p style="margin:0 0 6px;font-size:14px"><b>Question list:</b> ${b.company_prep.solved} of ${b.company_prep.total} solved${b.company_prep.todo.length?". Next: "+b.company_prep.todo.slice(0,4).map(x=>esc(x.title)).join(", "):""}</p>`:""}
+    ${b.notes||b.company_notes?`<p style="margin:0 0 6px;font-size:14px"><b>Notes:</b> ${esc([b.notes,b.company_notes].filter(Boolean).join(" · "))}</p>`:""}
+    <p style="margin:0 0 6px;font-size:14px"><b>Stories:</b> ${b.stories.length?b.stories.map(s=>esc(s.title)).join(", "):"none yet"}</p>
+    ${b.ask.length?`<p style="margin:0;font-size:14px"><b>Ask them:</b></p><ul style="margin:4px 0 0;padding-left:18px;font-size:14px">${b.ask.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}</div>`}
+function dlIcs(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/calendar"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function jsTodayP(){if(!jsOn())return "";const s=JobSearch.settings((prepRows("prep_goals").find(x=>x.id==="settings:jobsearch")||{}).data),raw=(prepRows("prep_goals").find(x=>x.id==="settings:jobsearch")||{}).data||{};
+  const q=JobSearch.applyToday(jobsView(),s).length,g=JobSearch.ghosted(jobsView(),s).length,ports=raw.portals||[],done=prepRows("prep_goals").some(x=>x.id==="portals:"+today());
+  return `<div class="card" id="tJobs"><b>Job search</b><p class="meta" style="margin:4px 0 0">${q} to apply today${g?` · ${g} with no reply`:""}</p>
+    ${ports.length?`<p class="meta" style="margin:8px 0 4px">Portal round${done?" (done today)":""}</p><div class="tags">${ports.map(([n,u])=>`<a class="tag info" style="padding:6px 10px;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div>
+      ${done?"":`<button class="btn block" id="tPortals" style="margin-top:8px">Done for today</button>`}`:""}</div>`}
+function markApplied(j){edit("job",j.id,"status","Applied");if(jsOn()){const fu=JobSearch.followUpFor(j,jsSettings());if(fu)edit("job",j.id,"follow_up",fu)}
+  toast(`${j.title.slice(0,32)}: Applied`)}
+
+/* events */
+function bindMain(){
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;LS.set("tab",tab);openJob=openTrack=openPrep=null;render();scrollTo(0,0)});
+  if(tab==="today"&&!openPrep)bindToday();
+  if(tab==="hero"&&gameOn())bindHero();
+  $("refresh").onclick=()=>load();
+  if(tab==="jobs"&&!openJob){const q=$("q");if(q)q.oninput=()=>{fQuery=q.value;clearTimeout(qTimer);
+      qTimer=setTimeout(()=>{const r=$("jobsRes");if(!r)return;r.innerHTML=jobsResHtml();bindJobsList();bindJobSearch()},140)};
+    bindJobsList()}
+  if(tab==="study"){document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{studyView=b.dataset.sv;libEdit=null;LS.set("sview",studyView);render()});bindLib();
+    if($("goTree"))$("goTree").onclick=()=>{heroView="training";LS.set("heroview",heroView);tab="hero";LS.set("tab",tab);openTrack=null;render();scrollTo(0,0)};
+    document.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{openTrack=b.dataset.track;history.pushState({s:1},"");render()});
+    document.querySelectorAll("[data-comp]").forEach(b=>b.onclick=()=>{pf={q:"",pattern:"",list:"c:"+b.dataset.comp,open:false};studyView="problems";render();scrollTo(0,0)});
+    document.querySelectorAll("[data-prob]").forEach(c=>c.onchange=()=>edit("study","lc:"+c.dataset.prob,"status",c.checked?"done":"not started"));
+    const pq=$("pq");if(pq)pq.oninput=()=>{pf.q=pq.value;const pos=pq.selectionStart;render();const n=$("pq");n.focus();n.setSelectionRange(pos,pos)};
+    [["pp","pattern"],["pl","list"]].forEach(([id,k])=>{const e=$(id);if(e)e.onchange=()=>{pf[k]=e.value;render()}});
+    const po=$("po");if(po)po.onchange=()=>{pf.open=po.checked;render()}}
+  if(tab==="more")bindReminders();
+  if(tab==="more"||tab==="jobs"||tab==="today")bindJobSearch();
+  if(tab==="more"&&$("gameOn"))$("gameOn").onchange=e=>prepAct(()=>putRow("prep_goals","settings:game",null,null,{on:e.target.checked}),e.target.checked?"Game on.":"Game off.");
+  if(tab==="more"){document.querySelectorAll("[data-theme-set]").forEach(b=>b.onclick=()=>{theme=b.dataset.themeSet;LS.set("theme",theme);applyTheme();render()});
+    const r=$("reload");if(r)r.onclick=()=>load();const so=$("signout");if(so)so.onclick=async()=>{
+    if(queue.length&&!confirm(queue.length+" edits haven't reached the cloud yet (offline). Sign out anyway?"))return;
+    try{await fetch(cfg.url+"/auth/v1/logout",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+session.access_token}})}catch(e){}signOutLocal()}}
+  if(openJob)bindJobSheet();if(openTrack)bindTrackSheet();if(openPrep&&$("sheet"))bindPrepSheet()}
+function closeSheet(){if(history.state&&history.state.s)history.back();else{openJob=openTrack=openPrep=null;render()}}
+addEventListener("popstate",()=>{if(openJob||openTrack||openPrep){openJob=openTrack=openPrep=null;render()}});
+function bindJobSheet(){const j=jobsView().find(x=>x.id===openJob);$("close").onclick=closeSheet;loadDesc(j.id);
+  document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{if(b.dataset.st===j.status)return;if(b.dataset.st==="Applied")return markApplied(j);
+    edit("job",j.id,"status",b.dataset.st);if(j.skip_reason&&!["Skipped","Rejected"].includes(b.dataset.st))edit("job",j.id,"skip_reason",null)});
+  document.querySelectorAll("[data-skip]").forEach(b=>b.onclick=()=>edit("job",j.id,"skip_reason",b.dataset.skip));
+  $("fu").onchange=e=>edit("job",j.id,"follow_up",e.target.value||null);
+  $("fu7").onclick=()=>{const d=new Date(Date.now()+7*864e5);edit("job",j.id,"follow_up",d.toISOString().slice(0,10));toast("Follow-up set for "+fmtDate(d.toISOString().slice(0,10)))};
+  $("pe").onchange=e=>edit("job",j.id,"pay_estimate_lpa",e.target.value===""?null:+e.target.value);
+  $("nt").onchange=e=>{if(e.target.value!==(j.notes||""))edit("job",j.id,"notes",e.target.value)};
+  $("ivAdd").onclick=()=>{const l=ivCollect();const d=new Date(Date.now()+864e5);l.push({at:d.toISOString().slice(0,10)+"T11:00",round:"",with:"",notes:""});
+    edit("job",j.id,"interviews",l);if(["New","Saved","Prepared","Applied"].includes(j.status)){edit("job",j.id,"status","Interview");toast("Status set to Interview.")}};
+  document.querySelectorAll("#sheet .iv [data-k]").forEach(i=>i.onchange=()=>edit("job",j.id,"interviews",ivCollect()));
+  document.querySelectorAll("[data-ivrm]").forEach(b=>b.onclick=()=>{const l=ivCollect();l.splice(+b.dataset.ivrm,1);edit("job",j.id,"interviews",l)});
+  document.querySelectorAll("[data-ivcal]").forEach(b=>b.onclick=()=>dlIcs(`interview-${j.id}.ics`,JobSearch.icsFor(j,ivCollect()[+b.dataset.ivcal])));
+  document.querySelectorAll("[data-fucal]").forEach(b=>b.onclick=()=>dlIcs(`follow-up-${j.id}.ics`,JobSearch.icsFor(j)));
+  $("dmore").onclick=()=>{const d=$("desc");d.classList.toggle("full");$("dmore").textContent=d.classList.contains("full")?"Show less":"Show all"}}
+function bindTrackSheet(){$("close").onclick=closeSheet;
+  document.querySelectorAll("[data-item]").forEach(s=>s.onchange=()=>edit("study",s.dataset.item,"status",s.value))}
+/* swipe: right = Saved, left = Skipped; a short tap opens the details */
+function bindSwipe(li){const face=li.querySelector(".face"),id=+li.dataset.id;let x0=0,y0=0,dx=0,dir=null;
+  const open=()=>{openJob=id;history.pushState({s:1},"");render()};
+  face.addEventListener("click",()=>{if(dir!=="h")open()});
+  face.addEventListener("keydown",e=>{if(e.key==="Enter")open()});
+  face.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;dir=null;face.classList.add("drag")},{passive:true});
+  face.addEventListener("touchmove",e=>{const mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+    if(!dir&&(Math.abs(mx)>10||Math.abs(my)>10))dir=Math.abs(mx)>Math.abs(my)?"h":"v";
+    if(dir!=="h")return;dx=mx;face.style.transform=`translateX(${dx}px)`;li.classList.toggle("go-right",dx>0);li.classList.toggle("go-left",dx<0)},{passive:true});
+  face.addEventListener("touchend",()=>{face.classList.remove("drag");const j=jobsView().find(x=>x.id===id);
+    if(dir==="h"&&Math.abs(dx)>90&&j){face.style.transform=`translateX(${dx>0?"110%":"-110%"})`;setTimeout(()=>setStatus(j,dx>0?"Saved":"Skipped"),160)}
+    else{face.style.transform="";li.classList.remove("go-right","go-left")}
+    setTimeout(()=>{dir=null},50)})}
+
+addEventListener("online",()=>{flush().then(()=>render()).catch(()=>{})});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&(!D.loadedAt||Date.now()-new Date(D.loadedAt)>5*60e3))load()});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").then(()=>remSubState()).catch(()=>{});
+render();if(cfg&&session)load();
+</script>
+</body>
+</html>
