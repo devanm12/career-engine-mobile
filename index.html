@@ -75,6 +75,7 @@ textarea.in{min-height:88px;resize:vertical}
 .chip b{font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
 .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .meta{color:var(--muted);font-size:13px}
+.locked{color:var(--muted)}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-size:12.5px;border-radius:6px;padding:2px 8px;background:var(--surface2);color:var(--muted)}
 .tag.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
@@ -198,11 +199,14 @@ nav .tab.on>svg.ui{opacity:1}
 .menu .mi>svg.ui{width:16px;height:16px;margin-right:8px;vertical-align:-3px;color:var(--muted)}
 
 .hero-art{flex-direction:column;align-items:center;justify-content:flex-end}.hero-art .hero-mood{text-align:center;margin:4px 0 0;font-size:12.5px}
+.qzo{display:grid;gap:8px}.qzo .btn{text-align:left;margin:0}.qzo .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.qzo .btn.right{border-color:var(--ok);color:var(--ok);opacity:1}.qzo .btn.wrong{border-color:var(--bad);color:var(--bad);opacity:1}.qzr{margin-top:8px}.qzr .ok{color:var(--ok)}.qzr .bad{color:var(--bad)}.pts label{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px;font-size:15px}.pts input{margin-top:3px;flex:none;width:20px;height:20px}
+.mark{padding:10px 0;border-top:1px solid var(--line)}.mark:first-of-type{border-top:0;padding-top:2px}.mpts{list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:14px}.mpts .ok span{color:var(--ok)}.mpts .bad span{color:var(--bad)}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script src="today.js"></script>
+<script src="figures.js"></script>
 <script src="game.js"></script>
 <script src="library.js"></script>
 <script src="reminders.js"></script>
@@ -276,7 +280,7 @@ async function load(){
       ...PREP_T.map(t=>restAll(t+"?select=id,aim,track,data,updated_at,deleted"))]);
     D={jobs,prog:Object.fromEntries(prog.map(p=>[p.item,p])),meta:Object.fromEntries((meta||[]).map(m=>[m.key,m.value])),loadedAt:new Date().toISOString(),
        prep:Object.fromEntries(PREP_T.map((t,i)=>[t,Object.fromEntries(prep[i].map(r=>[r.id,r]))]))};
-    LS.set("data",D);
+    LS.set("data",D);keepData();
   }catch(e){if(e instanceof AuthError){signOutLocal();return}loadError=navigator.onLine?e.message:"Offline: showing what was last loaded."}
   finally{loading=false;render()}}
 let flushing=null;   // one send at a time: coming back online can fire several triggers at once
@@ -287,7 +291,9 @@ function flush(){if(flushing)return flushing;
       try{ok=c.kind==="prep"?await rest("rpc/prep_put",{method:"POST",body:{p_table:c.table,p_rows:[c.row]}})
             :c.kind==="job"?await rest("rpc/edit_job",{method:"POST",body:{p_id:Number(c.target),p_field:c.field,p_value:c.value,p_at:c.at}})
                            :await rest("rpc/edit_study",{method:"POST",body:{p_item:c.target,p_field:c.field,p_value:c.value,p_at:c.at}})}
-      catch(e){if(e instanceof AuthError||!/HTTP 4\d\d/.test(e.message))throw e}   /* refused (e.g. a bad value): dropped, not retried forever */
+      catch(e){if(e instanceof AuthError||!/HTTP 4\d\d/.test(e.message))throw e   /* refused (e.g. a bad value): dropped, not retried forever, and said */
+        const why=(e.message.match(/"message"\s*:\s*"([^"]{1,120})/)||[])[1]||e.message.replace(/^Supabase: /,"").slice(0,120);
+        toast("Couldn't save a change: "+why)}
       if(ok)keep(c);queue=queue.slice(1);LS.set("queue",queue);LS.set("data",D)}})()
     .finally(()=>{flushing=null});
   return flushing}
@@ -323,7 +329,15 @@ function toast(msg,action,fn){let t=$("toast");if(!t){t=document.createElement("
 /* ---------- screens ---------- */
 let tab=LS.get("tab","today"),fStatus=LS.get("fstatus","active"),fQuery="",sortBy=LS.get("sort","score"),studyView=LS.get("sview","tracks");
 let openJob=null,openTrack=null,pf={q:"",pattern:"",list:"",open:false};
-function render(){const app=$("app");
+/* the number on the app icon (installed app, iOS 16.4+ / Android): what needs you today, same count the reminders carry */
+let badgeT=null;
+function scheduleBadge(){if(!("setAppBadge" in navigator))return;clearTimeout(badgeT);
+  badgeT=setTimeout(()=>{try{const n=session?Rem.badgeCount(remInput(),new Date()):0;(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}},700)}
+/* ask the phone to keep this app's data (unsent edits, the last loaded copy) instead of clearing it when space is short */
+let persistAsked=false;
+function keepData(){if(persistAsked||!(navigator.storage&&navigator.storage.persist))return;persistAsked=true;
+  navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}
+function render(){const app=$("app");scheduleBadge();
   if(!cfg){app.innerHTML=setupHtml();bindSetup();return}
   if(!session){app.innerHTML=signInHtml();bindSignIn();return}
   const keepScroll=openJob||openTrack||openPrep?null:scrollY;
@@ -434,14 +448,14 @@ async function loadDesc(id){if(descCache[id]!==undefined)return;try{const r=awai
 
 /* study */
 function studyHtml(){const st=(D.meta||{}).study;if(!st)return `<div class="empty"><b>No study data yet</b>It arrives with the PC's next sync.</div>`;
-  const seg=`<div class="chips" role="group" aria-label="Study views">${D.meta.prep&&gameOn()?`<button class="chip tree" id="goTree">Skill tree →</button>`:""}${[["tracks","Tracks"],["problems","Problems"],["companies","Company prep"]].concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}</div>`;
-  const lib={readiness:readinessP,questions:questionsP,projects:projectsP,stories:storiesP,interviews:interviewsP,library:libraryP}[studyView];if(lib)return seg+lib();
+  const seg=`<div class="chips" role="group" aria-label="Study views">${D.meta.prep&&gameOn()?`<button class="chip tree" id="goTree">Skill tree →</button>`:""}${[["tracks","Tracks"],["problems","Problems"],["companies","Company prep"]].concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).concat(D.meta.news?[["news","News"]]:[]).map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}</div>`;
+  const lib={readiness:readinessP,questions:questionsP,projects:projectsP,stories:storiesP,interviews:interviewsP,library:libraryP,news:D.meta.news?newsP:null}[studyView];if(lib)return seg+lib();
   return seg+(studyView==="problems"?problemsHtml(st):studyView==="companies"?companiesHtml(st):tracksHtml(st))}
 function trackProgress(t,p,st){let ids=t.topics.flatMap(x=>x.items.map(i=>i.item));
   if(t.id==="dsa")ids=ids.concat(st.problems.filter(x=>(x.lists||[]).includes("NeetCode 150")).map(x=>"lc:"+x.slug));
   const done=ids.filter(i=>isDone(p,i)).length;return {done,total:ids.length,pct:ids.length?done/ids.length:0}}
-function tracksHtml(st){const p=progView();
-  return st.tracks.map(t=>{const g=trackProgress(t,p,st);return `<button class="card" data-track="${esc(t.id)}" style="display:block;width:100%;text-align:left">
+function tracksHtml(st){const p=progView(),fc=st.for_companies||[];
+  return (fc.length?`<div class="card"><h3>For your companies</h3>${fc.map(c=>`<button class="row2" data-track="${esc(c.track)}" style="width:100%;text-align:left;background:none;border:0;padding:6px 0;color:inherit"><div class="grow"><div>${esc(c.title)}</div><div class="meta">${esc(c.companies.join(", "))} · ${c.jobs} job${c.jobs>1?"s":""} · ${c.done} of ${c.total} done</div></div></button>`).join("")}</div>`:"")+st.tracks.map(t=>{const g=trackProgress(t,p,st);return `<button class="card" data-track="${esc(t.id)}" style="display:block;width:100%;text-align:left">
     <div style="display:flex;gap:8px"><b style="flex:1">${esc(t.title)}</b><span class="meta">${g.done}/${g.total}</span></div><div class="bar"><i style="--p:${Math.round(g.pct*100)}%"></i></div></button>`}).join("")}
 /* on a phone: videos and readable pages first; coding sites (LeetCode) are left for the PC */
 const CODING=/(^|\.)(leetcode\.com|hackerrank\.com|codeforces\.com|codechef\.com)$/i;
@@ -452,9 +466,9 @@ function trackSheet(){const st=(D.meta||{}).study,t=st&&st.tracks.find(x=>x.id==
   return `<div class="sheet" id="sheet" role="dialog" aria-label="${esc(t.title)}"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">${esc(t.title)}</h1><span class="meta">${g.done}/${g.total}</span></div></header>
   <main><div class="bar" style="margin-bottom:14px"><i style="--p:${Math.round(g.pct*100)}%"></i></div>
   ${t.id==="dsa"?`<p class="meta">Includes the NeetCode 150: tick them under Problems.</p>`:""}
-  ${t.topics.map(top=>`<div class="card"><h3>${esc(top.title)}</h3>
+  ${t.topics.map(top=>`<div class="card"><h3>${esc(top.title)}${top.mode==="read"?` <span class="tag" title="Knowledge rather than skill: reading or watching moves it on, with a recall check a week later">Reading is enough</span>`:""}</h3>
     ${(top.watch||[]).length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${top.watch.map(([n,u])=>`<a class="btn" style="justify-content:flex-start;text-align:left;min-height:44px" href="${esc(u)}" target="_blank" rel="noopener">▶ ${esc(n)}</a>`).join("")}</div>`:""}
-    ${top.items.length?top.items.map(it=>{const s=(p[it.item]||{}).status||"not started",ls=mobileLinks(it.links);return `<div class="row2"><div class="grow"><div>${esc(it.title)}</div>
+    ${top.items.length?top.items.map(it=>{const s=(p[it.item]||{}).status||"not started",ls=mobileLinks(it.links);return `<div class="row2"><div class="grow"><div>${esc(it.title)}${it.minutes?` <span class="meta">· ${it.minutes} min</span>`:""}</div>
     ${ls.length?`<div class="meta">${ls.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${/youtube\.com|youtu\.be/.test(u)?"▶ ":""}${esc(n)}</a>`).join(" · ")}</div>`
       :(it.links||[]).length?`<div class="meta">Practice on your PC</div>`:""}</div>
     <select class="in" data-item="${esc(it.item)}" aria-label="Status of ${esc(it.title)}" style="min-height:40px;padding:6px 8px;font-size:14px">${opts.map(o=>`<option ${o===s?"selected":""}>${o}</option>`).join("")}</select></div>`}).join(""):`<p class="meta">Nothing here.</p>`}</div>`).join("")}</main></div>`}
@@ -524,13 +538,21 @@ function prepData(){const m=(D.meta||{}).prep;if(!m)return null;
   return {...m,aims,tasks,candidates,sessions,notes,days,reviews,path_next,today:today()}}
 const dayPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function putReview(r){const d={...r};delete d.id;delete d.aim;delete d.track;putRow("prep_reviews",r.id,r.aim,r.track,d)}
-function reviewDone(P,r,outcome){/* the same as prep/memory.py review_done */
-  const step=Today.nextReview(r.step||0,outcome),at=new Date().toISOString();
-  putReview({...r,step,due:dayPlus(Today.INTERVALS[step]),last_at:at,last_outcome:outcome,history:[...(r.history||[]),{at,outcome,note:""}]});
-  if(["problem","mistake"].includes(r.kind)&&outcome==="recalled")
+function reviewDone(P,r,outcome,rec){/* the same as prep/memory.py review_done (a miss comes back once more today: Today.reviewAfter);
+  a quiz's outcome follows from its answers */
+  const plan=Today.reviewTest(r,today());rec=rec||{};
+  if(plan.mode==="quiz"){const right=(rec.right||[]).map(Boolean);if(right.length!==plan.idx.length)throw new Error("Answer all of them first.");
+    outcome=Today.quizOutcome(right.filter(Boolean).length,right.length);rec={mode:"quiz",idx:plan.idx,right}}
+  const at=new Date().toISOString(),a=Today.reviewAfter(r,outcome,today()),q=((r.questions||[]).length||(r.quiz||[]).length)?{q:Today.reviewQuestion(r,today()),...rec}:{...rec},nr={...r,last_at:at,last_outcome:outcome,
+    history:[...(r.history||[]),a.retry?{at,outcome,note:"",retry:true,...q}:{at,outcome,note:"",...q}]};
+  if(!a.retry){nr.step=a.step;nr.due=dayPlus(Today.INTERVALS[a.step])}
+  if(a.again)nr.again=a.again;else delete nr.again;
+  delete nr.pending;
+  putReview(nr);
+  if(["problem","mistake"].includes(r.kind)&&outcome==="recalled"&&!a.retry)
     putRow("prep_attempts",rid("a"),r.aim,r.track,{title:r.title,ref:r.ref||r.id,topic:r.topic||"",kind:"problem",result:"alone",ai_level:0,minutes:0,errors:[],
       what_wrong:"",learned:"",session:null,source:{type:"review",ref:r.id},at});
-  return Today.INTERVALS[step]}
+  return {days:Today.INTERVALS[nr.step||0],again:!!a.again}}
 const trackTitle=(P,id)=>{for(const a of P.aims)for(const x of a.tracks)if(x.id===id)return x.title;return id||""};
 const dataOf=t=>{const d={...t};for(const k of ["id","aim","track","updated_at","effort","score","why"])delete d[k];return d};
 function saveTask(t){putRow("prep_tasks",t.id,t.aim,t.track,dataOf(t));return t}
@@ -551,13 +573,15 @@ function closeSession(P,s,b){/* the same checks and follow-ups as plan.py's _clo
   const row={...s,minutes:b.minutes,outcome:b.outcome,ai_level:b.ai_level,ai_note:"",notes:String(b.notes||"").slice(0,5000),
     interrupted:!!b.interrupted,interruption:String(b.interruption||"").slice(0,300),ended_at:new Date().toISOString(),open:false};
   if(row.timer===undefined)row.timer=true;
+  if(b.alone_minutes!=null){if(!(b.alone_minutes>=0&&b.alone_minutes<=600))throw new Error("Minutes tried alone must be between 0 and 600.");row.alone_minutes=Math.round(b.alone_minutes)}
+  if(b.recall)row.recall=b.recall;
   const {id,aim,track}=row;delete row.id;delete row.aim;delete row.track;putRow("prep_sessions",id,aim,track,row);
   const t=s.task&&P.tasks.find(x=>x.id===s.task);
   if(t){if(b.outcome==="done"){saveTask({...t,status:"done",done_at:t.done_at||new Date().toISOString()});
       if(t.item)queue.push({kind:"study",target:t.item,field:"status",value:"done",at:new Date().toISOString()});
       const ref=t.item||t.id;
       if(["reading","watching"].includes(t.kind)&&!P.reviews.some(r=>r.ref===ref))   /* design doc 11: concepts come back */
-        putReview({id:rid("r"),aim:t.aim,track:t.track,kind:"concept",title:t.title,ref,topic:t.topic?t.track+"/"+t.topic:"",notes:"",step:0,status:"active",
+        putReview({id:rid("r"),aim:t.aim,track:t.track,kind:"concept",title:t.title,ref,topic:t.topic?t.track+"/"+t.topic:"",notes:b.recall?"What you wrote from memory right after:\n"+b.recall:"",step:0,status:"active",
           prompt:"Explain it in a few sentences without notes: what it is, when you'd use it, one trade-off.",created_at:new Date().toISOString(),due:dayPlus(1),history:[]});
       if(b.ai_level>=2)addTask({title:("Redo without AI: "+t.title).slice(0,200),aim:t.aim,track:t.track,topic:t.topic||"",kind:t.kind||"coding",
         difficulty:t.difficulty||"medium",minutes:t.minutes||30,links:t.links||[],status:"follow-up",
@@ -567,10 +591,19 @@ function closeSession(P,s,b){/* the same checks and follow-ups as plan.py's _clo
 function prepDone(msg){LS.set("queue",queue);if(msg)toast(msg);render();flush().then(render).catch(()=>{})}
 function prepAct(fn,msg){try{fn();prepDone(msg)}catch(e){toast(e.message)}}
 
+/* try first, then help (the PC's sessionLinksHtml): a coding task's solution and lesson videos open after
+   Today.TRY_FIRST minutes, or now if you choose; the first time you open one is how long you tried alone */
+function sessionLinksP(P,s){const t=s.task&&P.tasks.find(x=>x.id===s.task),ls=mobileLinks(t&&t.links).slice(0,3);if(!ls.length)return "";
+  const tm=timerOf(s),open=tm.peek||elapsed(s)>=Today.TRY_FIRST*60000;
+  return `<div class="meta" style="font-size:13.5px;margin:-4px 0 8px;overflow-wrap:anywhere">${ls.map(([n,u])=>!Today.isHelpLink(t,[n,u])||open
+    ?`<a href="${esc(u)}" target="_blank" rel="noopener" ${Today.isHelpLink(t,[n,u])?'data-help="1"':""}>${esc(n)}</a>`
+    :`<button class="btn sm" data-peek="1">${esc(n)}: stuck? Show it</button>`).join(" · ")}
+    ${!open&&ls.some(l=>Today.isHelpLink(t,l))?`<div class="locked" style="margin-top:4px">The solution opens after ${Today.TRY_FIRST} min of trying.</div>`:""}</div>`}
+function helpOpenedP(s){const tm=timerOf(s);if(tm.helpAt==null){tm.helpAt=Math.max(0,Math.floor(elapsed(s)/60000));LS.set("timer",tm)}}
 function pickCard(P,kind,label,x){if(!x)return "";
   return `<div class="card pick ${kind}" data-pick="${kind}"><div class="k">${label}</div><h3>${esc(x.title)}</h3>
     <div class="tags"><span class="tag">${esc(trackTitle(P,x.track))}</span><span class="tag">${esc(x.kind)}</span><span class="tag">${x.minutes||30} min</span>${x.priority==="high"?'<span class="tag warn">high</span>':""}</div>
-    <div class="why">${esc(x.why)}</div>${(()=>{const ls=mobileLinks(x.links).slice(0,3);return ls.length?`<div class="meta" style="font-size:13.5px;margin:-4px 0 10px;overflow-wrap:anywhere">${ls.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ")}</div>`:""})()}
+    <div class="why">${esc(x.why)}</div>${(()=>{const ls=mobileLinks(x.links).slice(0,3);return ls.length?`<div class="meta" style="font-size:13.5px;margin:-4px 0 10px;overflow-wrap:anywhere">${ls.map(([n,u])=>Today.isHelpLink(x,[n,u])?`<span class="locked">${esc(n)} (after you try)</span>`:`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ")}</div>`:""})()}
     <div class="acts"><button class="btn ${kind==="main"?"primary":""}" data-start="${esc(x.id)}">Start</button>${x.candidate?"":`<button class="btn" data-defer="${esc(x.id)}">Not today</button>`}</div></div>`}
 function todayHtml(){const P=prepData();
   if(!P)return loading&&!D.loadedAt?`<p class="meta">Loading…</p>`:`<div class="empty"><b>Nothing to plan yet</b>Today arrives with your PC's next sync.</div>`;
@@ -579,15 +612,21 @@ function todayHtml(){const P=prepData();
   const h=m=>m>=60?`${Math.floor(m/60)} h${m%60?` ${m%60} min`:""}`:`${m} min`;
   return `${heroCardP()}${jsTodayP()}<div class="week"><b>This week</b><span class="meta">${w.sessions} session${w.sessions===1?"":"s"} · ${h(w.minutes)}${w.minutes_goal&&w.minutes_goal[1]?` of ${w.minutes_goal[0]/60}–${w.minutes_goal[1]/60} h`:""}</span>
     ${Object.entries(w.groups).map(([g,v])=>`<span class="tag ${v.done>=v.goal?"ok":""}">${esc(g)} ${v.done} of ${v.goal}</span>`).join("")}</div>
-  ${open?`<div class="card" id="tSession"><div class="lbl">Working on</div><h3>${esc(open.title)}</h3><div class="clock" id="tClock">${mmss(elapsed(open))}</div>
+  ${open?`<div class="card" id="tSession"><div class="lbl">Working on</div><h3>${esc(open.title)}</h3>${sessionLinksP(P,open)}<div class="clock" id="tClock">${mmss(elapsed(open))}</div>
     <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tPause">${timerOf(open).pausedAt?"Resume":"Pause"}</button><button class="btn primary" id="tFinish">Finish</button><button class="btn" id="tDrop">Discard</button></div></div>`:""}
   <div class="card"><div class="lbl">Time you have (minutes)</div><div class="seg" role="group" aria-label="Time you have">${[15,20,30,45,60,90].map(m=>`<button data-tmin="${m}" class="${m===tMin?"on":""}" aria-pressed="${m===tMin}">${m}</button>`).join("")}</div>
     <div class="lbl">Energy</div><div class="seg" role="group" aria-label="Energy">${["low","medium","high"].map(e=>`<button data-energy="${e}" class="${e===tEnergy?"on":""}" aria-pressed="${e===tEnergy}">${e[0].toUpperCase()+e.slice(1)}</button>`).join("")}</div>
     <div class="lbl">Today is</div><div class="seg" role="group" aria-label="What kind of day">${Object.entries(P.day_types).map(([k,m])=>`<button data-day="${k}" class="${(day||{}).type===k?"on":""}" aria-pressed="${(day||{}).type===k}">${k[0].toUpperCase()+k.slice(1)}${m?` · ${m}`:""}</button>`).join("")}</div></div>
   ${r.rest?`<div class="card"><b>Rest day.</b> <span class="meta">Nothing is needed today. The lighter task is there if you feel like it.</span></div>`:""}
   ${r.none?`<div class="card"><span class="meta">${esc(r.none.why)}</span></div>`:""}
-  ${(()=>{const due=P.reviews.filter(x=>(x.due||"")<=today()).sort((a,b)=>(a.due||"").localeCompare(b.due||""));if(!due.length)return "";
-    return `<div class="card" id="tReviews"><h3>Reviews due · ${due.length}</h3>${due.slice(0,6).map(x=>`<div class="note"><span class="tag">${esc(x.kind)}</span><span class="t">${esc(x.title)}</span><button class="btn sm" data-review="${esc(x.id)}">Review</button></div>`).join("")}</div>`})()}
+  ${(()=>{const mk=P.reviews.filter(x=>x.marked&&!x.marked.seen),pend=P.reviews.filter(x=>x.pending);if(!mk.length&&!pend.length)return "";
+    return `<div class="card" id="tMarks">${mk.length?`<h3>Marks are in · ${mk.length}</h3>${mk.map(x=>{const m=x.marked,got=new Set(m.got||[]);
+      return `<div class="mark"><div style="font-weight:600">${esc(x.title)}</div><div class="meta">${got.size} of ${m.of||0} key points · ${esc((P.review_outcomes||{})[m.outcome]||"")}</div>
+        <p class="meta" style="margin:6px 0 4px">${esc(m.q||"")}</p><ul class="mpts">${(m.points||[]).map((t,k)=>`<li class="${got.has(k)?"ok":"bad"}"><span aria-hidden="true">${got.has(k)?"✓":"✗"}</span> ${esc(t)}</li>`).join("")}</ul>
+        ${m.feedback?`<p class="meta" style="margin:4px 0 0">${esc(m.feedback)}</p>`:""}<button class="btn sm" data-markseen="${esc(x.id)}" style="margin-top:8px">OK</button></div>`}).join("")}`:""}
+      ${pend.length?`<h3${mk.length?' style="margin-top:14px"':""}>Waiting for the PC to mark · ${pend.length}</h3>${pend.map(x=>`<div class="note"><span class="t">${esc(x.title)}</span><button class="btn sm" data-selfmark="${esc(x.id)}">Tick it yourself</button></div>`).join("")}`:""}</div>`})()}
+  ${(()=>{const due=P.reviews.filter(x=>Today.isDue(x,today())).sort((a,b)=>(a.again===today())-(b.again===today())||(a.due||"").localeCompare(b.due||""));if(!due.length)return "";
+    return `<div class="card" id="tReviews"><h3>Reviews due · ${due.length}</h3>${due.slice(0,6).map(x=>`<div class="note"><span class="tag">${esc(x.kind)}</span>${x.again===today()?'<span class="tag warn">again</span>':""}<span class="t">${esc(x.title)}</span><button class="btn sm" data-review="${esc(x.id)}">Review</button></div>`).join("")}</div>`})()}
   ${r.rest?"":pickCard(P,"main","Main",r.main)}${pickCard(P,"lighter","Lighter",r.lighter)}${r.rest?"":pickCard(P,"challenge","Challenge (optional)",r.challenge)}
   ${!r.main&&!r.lighter&&!r.none&&!r.rest?`<div class="empty"><b>Nothing to suggest</b>Add a task, or let your PC sync the roadmap.</div>`:""}
   <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn" style="flex:1" id="tAdd">Add a task</button><button class="btn" style="flex:1" id="tLog">Log time</button><button class="btn" style="flex:1" id="tBacklog">Backlog</button></div>
@@ -604,6 +643,11 @@ function finishSheet(P){const s=openPrep.session?P.sessions.find(x=>x.id===openP
     <div class="lbl">How it went</div><div class="seg" role="group" aria-label="Outcome">${[["done","Done"],["partial","Partly"],["stuck","Stuck"],["stopped","Stopped"]].map(([k,l],i)=>`<button type="button" data-out="${k}" class="${i?"":"on"}" aria-pressed="${!i}">${l}</button>`).join("")}</div>
     <div class="lbl">AI help</div><div class="seg" role="group" aria-label="AI help">${Object.entries(P.ai_levels).map(([k,l])=>`<button type="button" data-ai="${k}" class="${k==="0"?"on":""}" aria-pressed="${k==="0"}">${k} · ${esc(l)}</button>`).join("")}</div>
     <p class="meta" style="font-size:13px">2 or 3 adds a "Redo without AI" task, to check later that you can do it alone.</p>
+    ${(()=>{const t=s&&s.task&&P.tasks.find(x=>x.id===s.task);if(!t)return "";
+      if(["coding","building"].includes(t.kind)){const h=timerOf(s).helpAt;return `<label class="field"><span>Minutes you tried alone before a solution or video</span><input class="in" id="fAlone" type="number" inputmode="numeric" min="0" max="600" value="${h!=null?h:mins}"></label>
+        <p class="meta" style="font-size:13px;margin-top:-4px">Trying first, even wrongly, helps the answer stick.</p>`}
+      if(["reading","watching"].includes(t.kind))return `<label class="field"><span>From memory, before you look back: what was it about? (optional)</span><textarea class="in" id="fRecall" rows="3" maxlength="2000" placeholder="What it is, when you'd use it, one thing that surprised you"></textarea></label>
+        <p class="meta" style="font-size:13px;margin-top:-4px">Watching feels like knowing; a short try shows what stuck. It comes back with tomorrow's review.</p>`;return ""})()}
     <label class="field"><span>Notes</span><textarea class="in" id="fNotes" rows="3" maxlength="5000" placeholder="What you learned, what to look at again"></textarea></label>
     <label style="display:flex;gap:10px;align-items:center;margin:4px 0 8px"><input type="checkbox" class="check" id="fInt"> I was interrupted</label>
     <input class="in hide" id="fIntWhy" maxlength="300" placeholder="What interrupted you (optional)">
@@ -624,17 +668,34 @@ function backlogSheet(P){const OPEN=["inbox","backlog","ready","in progress","de
     ${rows.length?rows.map(t=>`<div class="row2" data-tid="${esc(t.id)}"><div class="grow"><div style="font-weight:600">${esc(t.title)}</div><div class="meta" style="font-size:12.5px">${esc(trackTitle(P,t.track))} · ${t.minutes||30} min · ${esc(t.status)}${t.status==="deferred"&&t.deferred_until?" until "+esc(fmtDate(t.deferred_until)):""}</div></div>
       <button class="btn sm" data-start="${esc(t.id)}">Start</button><button class="btn sm" data-defer="${esc(t.id)}" aria-label="Defer a day">+1 d</button><button class="btn sm" data-reject="${esc(t.id)}" aria-label="Not relevant">✕</button></div>`).join("")
       :`<div class="empty"><b>No open tasks</b>Add one, or start a suggestion on Today.</div>`}</main></div>`}
-function reviewSheet(P){const r=P.reviews.find(x=>x.id===openPrep.review);if(!r)return "";
+/* a review's test (Today.reviewTest, as on the PC): a quick quiz marked here, an open question whose model answer you
+   reveal and compare (three buttons), or, with no model answer, the five outcomes */
+function quizItemP(r,i,x){const ord=Today.optionOrder((x.o||[]).length,r.id+":"+i);
+  return `<div class="card qz" data-qi="${i}"><p style="margin:0 0 10px;font-size:15.5px">${esc(x.q)}</p>${x.f?Fig.render(x.f):""}${x.o?`<div class="qzo" role="group" aria-label="Choices">${ord.map(k=>`<button type="button" class="btn block" data-opt="${k}" aria-pressed="false">${esc(x.o[k])}</button>`).join("")}</div>`
+    :`<input class="in qzt" maxlength="200" placeholder="Type the answer" aria-label="Your answer" autocomplete="off" autocapitalize="off">`}<div class="qzr meta"></div></div>`}
+function reviewSheet(P){const r=P.reviews.find(x=>x.id===openPrep.review);if(!r)return "";const plan=Today.reviewTest(r,today()),testN=`Test ${Math.min((r.history||[]).filter(h=>!h.retry).length+1,99)}`;
+  if(plan.mode==="quiz"||plan.points.length)return `<div class="sheet" id="sheet" role="dialog" aria-label="Review"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">Review</h1></div></header>
+  <main><h2 style="margin:0 0 6px;font-size:19px;line-height:1.3">${esc(r.title)}</h2><p class="meta" style="margin:0 0 12px">${testN} · ${plan.mode==="quiz"?"a quick quiz, marked for you":"answer from memory, then tick the points you got"}</p>
+    ${plan.mode==="quiz"?plan.idx.map(i=>quizItemP(r,i,r.quiz[i])).join("")+`<div id="rvAct"><button class="btn primary block" id="qzCheck">Check answers</button></div>`
+      :r.pending?`<div class="card"><p style="margin:0;font-size:16px">${esc(r.pending.q)}</p></div><div class="lbl">Your answer</div><div class="card" style="white-space:pre-wrap">${esc(r.pending.answer)}</div><div id="rvRes"></div>`
+      :`<div class="card"><p style="margin:0;font-size:16px">${esc(plan.q)}</p></div>
+        <textarea class="in" id="rvAns" rows="4" maxlength="2000" placeholder="Type your answer to have the PC's AI mark it (optional)" aria-label="Your answer" style="margin-bottom:10px"></textarea>
+        <div id="rvAct"><button class="btn block" id="rvSend" style="margin-bottom:8px">Send to the PC for marking</button><button class="btn primary block" id="rvShow">Tick the key points now</button></div><div id="rvRes"></div>`}</main></div>`;
   return `<div class="sheet" id="sheet" role="dialog" aria-label="Review"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">Review</h1></div></header>
   <main><h2 style="margin:0 0 6px;font-size:19px;line-height:1.3">${esc(r.title)}</h2><p class="meta" style="margin:0 0 12px">${esc(r.kind)}</p>
-    <div class="card"><p style="margin:0;font-size:16px">${esc(r.prompt||"Recall it without notes.")}</p></div>
+    <div class="card"><p style="margin:0;font-size:16px">${esc(Today.reviewQuestion(r,today()))}</p>${(r.questions||[]).length>1?`<p class="meta" style="margin:6px 0 0">Test ${Math.min((r.history||[]).filter(h=>!h.retry).length+1,99)} · a different question each time</p>`:""}</div>
     ${r.notes?`<details class="card"><summary class="meta">${r.kind==="mistake"?"Your earlier notes (try first, then look)":"Your notes"}</summary><p style="white-space:pre-wrap;margin:8px 0 0">${esc(r.notes)}</p></details>`:""}
     <div class="lbl">How did it go?</div>${Object.entries(P.review_outcomes||{}).map(([k,l])=>`<button class="btn block" style="margin-bottom:8px;text-align:left" data-rvout="${k}">${esc(l)}</button>`).join("")}</main></div>`}
 function prepSheet(){const P=prepData();if(!P||!openPrep)return "";
   return openPrep.kind==="review"?reviewSheet(P):openPrep.kind==="finish"?finishSheet(P):openPrep.kind==="add"?addSheet(P):backlogSheet(P)}
 function openPrepSheet(o){openPrep=o;history.pushState({s:1},"");render();scrollTo(0,0)}
 function bindToday(){const P=prepData();if(!P)return;const m=$("main");
-  m.onclick=e=>{if(e.target.closest("#tHero")){tab="hero";LS.set("tab",tab);render();scrollTo(0,0);return}const b=e.target.closest("button");if(!b)return;
+  m.onclick=e=>{if(e.target.closest("#tHero")){tab="hero";LS.set("tab",tab);render();scrollTo(0,0);return}
+    const ms=e.target.closest("[data-markseen]");if(ms){const x=P.reviews.find(v=>v.id===ms.dataset.markseen);if(x)prepAct(()=>putReview({...x,marked:{...x.marked,seen:true}}));return}
+    const sm=e.target.closest("[data-selfmark]");if(sm){openPrepSheet({kind:"review",review:sm.dataset.selfmark});return}
+    if(e.target.closest("#tSession a[data-help]")){const s=openSessionP(P);if(s)helpOpenedP(s);return}
+    if(e.target.closest("[data-peek]")){const s=openSessionP(P),tm=timerOf(s);tm.peek=true;LS.set("timer",tm);helpOpenedP(s);render();return}
+    const b=e.target.closest("button");if(!b)return;
     if(b.dataset.tmin){tMin=+b.dataset.tmin;LS.set("tmin",tMin);render()}
     else if(b.dataset.energy){tEnergy=b.dataset.energy;LS.set("tenergy",tEnergy);render()}
     else if(b.dataset.day)prepAct(()=>{putRow("prep_goals","day:"+today(),null,null,{type:b.dataset.day,minutes:P.day_types[b.dataset.day]});tMin=P.day_types[b.dataset.day]||tMin;LS.set("tmin",tMin)});
@@ -663,13 +724,39 @@ function bindPrepSheet(){const P=prepData();$("close").onclick=closeSheet;
     $("fInt").onchange=e=>$("fIntWhy").classList.toggle("hide",!e.target.checked);
     if($("fTask"))$("fTask").onchange=e=>{$("fNew").classList.toggle("hide",!!e.target.value);$("fTr").classList.toggle("hide",!!e.target.value)};
     $("finForm").onsubmit=e=>{e.preventDefault();const b={minutes:+$("fMin").value,outcome:out,ai_level:ai,notes:$("fNotes").value,interrupted:$("fInt").checked,interruption:$("fIntWhy").value};
+      if($("fAlone")&&$("fAlone").value!=="")b.alone_minutes=Math.min(+$("fAlone").value,b.minutes);if($("fRecall"))b.recall=$("fRecall").value.trim().slice(0,2000);
       try{if(s)closeSession(P,s,b);
         else{const tid=$("fTask").value,t=tid&&P.tasks.find(x=>x.id===tid),title=t?t.title:$("fTitle").value.trim();if(!title)throw new Error("Say what you worked on.");
           closeSession(P,{id:rid("s"),aim:t?t.aim:"software",track:t?t.track:$("fTrack").value,task:t?t.id:null,title,started_at:new Date(Date.now()-b.minutes*6e4).toISOString(),timer:false},b)}
         openPrep=null;if(history.state&&history.state.s)history.back();prepDone(s?"Saved.":"Time logged.")}catch(err){toast(err.message)}}}
-  else if(openPrep.kind==="review")document.querySelectorAll("[data-rvout]").forEach(b=>b.onclick=()=>{
-    try{const days=reviewDone(P,P.reviews.find(x=>x.id===openPrep.review),b.dataset.rvout);openPrep=null;if(history.state&&history.state.s)history.back();
-      prepDone(`Next review in ${days} day${days===1?"":"s"}.`)}catch(err){toast(err.message)}});
+  else if(openPrep.kind==="review"){const r=P.reviews.find(x=>x.id===openPrep.review),plan=r&&Today.reviewTest(r,today());
+    const done=(outcome,rec)=>{const {days,again}=reviewDone(P,r,outcome,rec);openPrep=null;if(history.state&&history.state.s)history.back();
+      prepDone(again?"Look at the answer now; it comes back once more today.":`Next review in ${days} day${days===1?"":"s"}.`)};
+    document.querySelectorAll("[data-rvout]").forEach(b=>b.onclick=()=>{try{done(b.dataset.rvout)}catch(err){toast(err.message)}});
+    if(plan&&plan.mode==="quiz"){const sh=$("sheet");
+      sh.querySelectorAll(".qzo").forEach(g=>g.onclick=e=>{const b=e.target.closest("[data-opt]");if(!b||b.disabled)return;g.querySelectorAll("[data-opt]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+      $("qzCheck").onclick=()=>{const right=[];
+        for(const i of plan.idx){const x=r.quiz[i],el=sh.querySelector(`.qz[data-qi="${i}"]`);
+          if(x.o){const b=el.querySelector('[aria-pressed="true"]');if(!b){toast("Answer all of them first (a guess is fine).");return}right.push(b.dataset.opt==="0")}
+          else{const v=el.querySelector(".qzt").value;if(!v.trim()){toast("Answer all of them first (a guess is fine).");return}right.push(Today.titaOk(v,x.a))}}
+        plan.idx.forEach((i,k)=>{const x=r.quiz[i],el=sh.querySelector(`.qz[data-qi="${i}"]`);el.querySelectorAll("button,input").forEach(c=>c.disabled=true);
+          if(x.o)el.querySelectorAll("[data-opt]").forEach(b=>{if(b.dataset.opt==="0")b.classList.add("right");else if(b.getAttribute("aria-pressed")==="true")b.classList.add("wrong")});
+          el.querySelector(".qzr").innerHTML=(right[k]?`<b class="ok">Right.</b>`:`<b class="bad">Not quite.</b>${x.a?` Answer: ${esc(x.a[0])}.`:""}`)+(x.w?` ${esc(x.w)}`:"")});
+        const n=right.filter(Boolean).length;
+        $("rvAct").innerHTML=`<p class="meta" style="margin:4px 0 10px">${n} of ${right.length} right</p><button class="btn primary block" id="qzDone">Done</button>`;
+        $("qzDone").onclick=()=>{try{done("recalled",{right})}catch(err){toast(err.message)}}}}
+    else if(plan&&plan.points.length){const pts=r.pending?r.pending.points:plan.points,ans=r.pending?r.pending.answer:"";
+    const showPts=()=>{$("rvAct")?.remove();
+      $("rvRes").innerHTML=`<div class="lbl">Tick the points you got</div><div class="pts">${pts.map((t,k)=>`<label class="card"><input type="checkbox" data-pt="${k}"><span>${esc(t)}</span></label>`).join("")}</div>
+        <p class="meta" id="ptScore" style="margin:4px 0 10px"></p><button class="btn primary block" id="ptSave">Save</button>`;
+      const got=()=>[...document.querySelectorAll("[data-pt]:checked")].map(x=>+x.dataset.pt),
+        score=()=>{const g=got().length;$("ptScore").textContent=`${g} of ${pts.length} points · ${(P.review_outcomes||{})[Today.pointsOutcome(g,pts.length)]||""}`};
+      document.querySelectorAll("[data-pt]").forEach(x=>x.onchange=score);score();
+      $("ptSave").onclick=()=>{const g=got();try{done(Today.pointsOutcome(g.length,pts.length),{mode:"open",got:g,of:pts.length,...(ans?{answer:ans}:{})})}catch(err){toast(err.message)}}};
+    if(r.pending)showPts();else{$("rvShow").onclick=showPts;
+      $("rvSend").onclick=()=>{const a=$("rvAns").value.trim();if(!a){toast("Type your answer first.");return}
+        putReview({...r,pending:{at:new Date().toISOString(),q:plan.q,points:plan.points,answer:a.slice(0,2000)}});openPrep=null;if(history.state&&history.state.s)history.back();
+        prepDone("Sent. The PC's AI marks it when it's next on, and you'll get a notification.")}}}}
   else if(openPrep.kind==="add")$("taskForm").onsubmit=e=>{e.preventDefault();const link=$("kLink").value.trim();
     try{if(link&&!/^https?:\/\//i.test(link))throw new Error("A link starts with https://");
       addTask({title:$("kTitle").value,track:$("kTrack").value,kind:$("kKind").value,minutes:Math.max(5,Math.min(600,+$("kMin").value||30)),difficulty:$("kDiff").value,
@@ -679,7 +766,8 @@ function bindPrepSheet(){const P=prepData();$("close").onclick=closeSheet;
       if(b.dataset.start){prepAct(()=>startTask(P,b.dataset.start),"Started.");openPrep=null;if(history.state&&history.state.s)history.back()}
       else if(b.dataset.defer)prepAct(()=>deferTask(P,b.dataset.defer),"Deferred a day.");
       else if(b.dataset.reject)prepAct(()=>saveTask({...P.tasks.find(x=>x.id===b.dataset.reject),status:"rejected"}),"Marked not relevant.")}}}
-setInterval(()=>{const c=$("tClock");if(!c)return;const P=prepData(),s=P&&openSessionP(P);if(s&&!timerOf(s).pausedAt)c.textContent=mmss(elapsed(s))},1000);
+setInterval(()=>{const c=$("tClock");if(!c)return;const P=prepData(),s=P&&openSessionP(P);if(s&&!timerOf(s).pausedAt){c.textContent=mmss(elapsed(s));
+  if(!timerOf(s).peek&&elapsed(s)>=Today.TRY_FIRST*60000&&document.querySelector("#tSession [data-peek]"))render()}},1000);
 
 
 /* ---------- the game (GAME_PLAN.md; rules in game.js, the same file the PC uses) ---------- */
@@ -813,12 +901,13 @@ function libSaveP(){const box=$("libEditor"),b=Lib.read(box,libEdit.type),old=li
   const id=old?old.id:rid({resource:"r",story:"st",project:"pj",question:"q",interview:"iv"}[libEdit.type]),d={...(old||{created_at:new Date().toISOString()}),...b,updated_at:new Date().toISOString()};delete d.id;
   if(libEdit.type==="project"&&d.state==="can explain"){const miss=Lib.explainMissing({...d,id},pAttempts());if(miss.length)return toast("Can explain needs: "+miss.join(", "))}
   libEdit=null;prepAct(()=>putRow("prep_library",id,"software",null,d),"Saved.")}
-function readinessP(){const R=(D.meta.prep||{}).readiness||[];
+function readinessP(){const R=(D.meta.prep||{}).readiness||[],W=(D.meta.prep||{}).weak||[];
   return `<p class="meta" style="margin:0 0 10px;font-size:13px">From what you've shown (attempts, reviews, explanations), not ticks or time. Untested areas say "not assessed". Updated with each PC sync. ◆ your confidence · | a week ago.</p>`+
+  (W.length?`<div class="card" id="weakCard"><h3>Weak spots</h3><p class="meta" style="font-size:12.5px;margin:0 0 6px">Where recent evidence says it isn't holding, weighted by your jobs.</p>${W.map(x=>`<div style="margin:8px 0"><b>${esc(x.title)}</b> <span class="meta">· ${esc(x.level)}${x.jobs?` · ${x.jobs} jobs`:""}</span><div class="meta" style="font-size:12.5px">${x.why.map(esc).join(" · ")}</div></div>`).join("")}</div>`:"")+
   R.map(r=>`<div class="card"><h3>${esc(r.title)}</h3>${r.areas.map(a=>`<div style="margin:8px 0"><div class="row2"><span class="grow">${esc(a.title)}</span><span class="meta" style="font-size:12.5px">${esc(a.label)}${a.id!=="comms"&&a.tested!=null?` · ${a.tested}/${a.topics} tested`:""}</span></div>
     <div class="rd-bar ${a.level==null?"na":""}" title="${esc(a.title)}: ${esc(a.label)}">${a.level!=null?`<i style="width:${a.level/4*100}%"></i>`:""}${a.was!=null?`<span class="was" style="left:${a.was/4*100}%"></span>`:""}${a.confidence!=null?`<span class="conf" style="left:${(a.confidence-1)/4*100}%"></span>`:""}</div>
     ${a.next?`<div class="meta" style="font-size:12.5px;margin-top:3px">Next: ${esc(a.next.title)}${a.changes.length?" · changed: "+esc(a.changes[0]):""}</div>`:""}</div>`).join("")}</div>`).join("")}
-function questionsP(){const m=D.meta.prep||{},all=Lib.bank(m.bank||[],libRows("question"),pAttempts(),prepRows("prep_reviews").map(r=>r.data)),f=pqf;
+function questionsP(){const m=D.meta.prep||{},all=Lib.bank(m.bank||[],libRows("question"),pAttempts(),prepRows("prep_reviews").map(r=>r.data),libRows("interview")),f=pqf;
   const list=all.filter(q=>(!f.type||q.type===f.type)&&(!f.status||(f.status==="new"?!q.attempts:f.status==="tried"?q.attempts&&!q.alone:q.alone>0))&&(!f.q||q.title.toLowerCase().includes(f.q.toLowerCase())));
   return `${libEditorP()}<div class="row2" style="gap:8px;flex-wrap:wrap"><select class="input grow" id="pqType"><option value="">All types</option>${Lib.C.question_types.map(x=>`<option ${f.type===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
     <select class="input grow" id="pqStatus"><option value="">Any record</option>${[["new","Not tried"],["tried","Tried"],["alone","Solved alone"]].map(([v,l])=>`<option value="${v}" ${f.status===v?"selected":""}>${l}</option>`).join("")}</select></div>
@@ -835,8 +924,26 @@ function storiesP(){const ss=libRows("story");
   ${ss.map(s=>{const g=Lib.storyGaps(s);return `<div class="card" style="margin-top:10px"><div class="row2"><b class="grow">${esc(s.title)}</b><button class="btn sm" data-ledit="${esc(s.id)}">Open</button></div><p class="meta" style="font-size:12.5px;margin:4px 0 0">${g.length?"Still needs: "+g.map(esc).join("; "):"Complete."}</p></div>`}).join("")}`}
 function interviewsP(){const xs=libRows("interview").sort((a,b)=>(b.at||"").localeCompare(a.at||""));
   return `${libEditorP()}<p class="meta" style="font-size:13px;margin:0 0 8px">What they asked and how it went. Weak topics come back as reviews after your PC's next sync.</p><button class="btn block primary" data-lnew="interview">Log an interview</button>
+  ${(()=>{const w=Lib.interviewWeak(xs).slice(0,6),n=Lib.interviewQuestions(xs).length,tt=k=>(pTopics().find(o=>o.key===k)||{}).title||k;
+    return w.length||n?`<div class="card" style="margin-top:10px">${w.length?`<h3>Where interviews keep catching you</h3>${w.map(x=>`<p class="meta" style="margin:3px 0"><b>${esc(tt(x.topic))}</b> · ${[x.bad?x.bad+" went badly":"",x.unsure?x.unsure+" unsure":""].filter(Boolean).join(", ")}${x.companies.length?" · "+esc(x.companies.join(", ")):""}</p>`).join("")}`:""}
+    ${n?`<p class="meta" style="margin:6px 0 0">${n} question${n>1?"s":""} you were asked are in Questions, to practise.</p>`:""}</div>`:""})()}
   ${xs.map(x=>`<div class="card" style="margin-top:10px"><div class="row2"><b class="grow">${esc(x.title)}</b><button class="btn sm" data-ledit="${esc(x.id)}">Open</button></div>
     <p class="meta" style="font-size:12.5px;margin:4px 0 0">${esc(x.at||"")} · ${esc(x.kind)} · went ${esc(x.went)}${x.round?" · "+esc(x.round):""}</p></div>`).join("")}`}
+/* Study → News: the tech headlines your PC fetches (prep/news.py), sent as the cloud meta key "news". Titles and links only. */
+let newsTag=LS.get("newstag","");
+function newsSavedP(){const u=new Set();prepRows("prep_notes").forEach(r=>r.data&&r.data.url&&u.add(r.data.url));libRows("resource").forEach(r=>r.url&&u.add(r.url));return u}
+function newsP(){const N=D.meta.news||{},tags=N.tags||{},all=N.items||[],saved=newsSavedP();
+  const xs=newsTag==="other"?all.filter(i=>!(i.tags||[]).length):newsTag?all.filter(i=>(i.tags||[]).includes(newsTag)):all;
+  const chips=[["","All"]].concat(Object.entries(tags)).concat([["other","Other"]]).map(([k,l])=>`<button class="chip ${newsTag===k?"on":""}" data-ntag="${esc(k)}" aria-pressed="${newsTag===k}">${esc(l)}</button>`).join("");
+  return `<p class="meta" style="margin:0 0 8px">Tech headlines your PC fetched ${esc(N.fetched_at?ago(N.fetched_at):"never")}. Save one that's worth learning: it goes to your inbox as a resource.</p>
+  <div class="chips" role="group" aria-label="News topics">${chips}</div>
+  ${xs.length?xs.map(i=>`<div class="card"><a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;overflow-wrap:anywhere">${esc(i.title)}</a>
+    <div class="meta" style="margin-top:4px">${esc(i.source_name)} · ${esc(ago(i.at))}${i.points?` · ${i.points} points`:""}${i.discuss?` · <a href="${esc(i.discuss)}" target="_blank" rel="noopener noreferrer">discussion</a>`:""}</div>
+    <div class="row2" style="margin-top:6px"><span class="grow">${(i.tags||[]).map(t=>`<span class="tag">${esc(tags[t]||t)}</span>`).join(" ")}</span>${saved.has(i.url)?`<span class="meta">Saved</span>`:`<button class="btn" data-nsave="${esc(i.url)}">Worth learning</button>`}</div></div>`).join("")
+  :`<div class="empty"><b>${all.length?"Nothing under this topic right now":"No headlines yet"}</b>${all.length?"Try All.":"They arrive after your PC's next job fetch."}</div>`}`}
+function bindNews(){document.querySelectorAll("[data-ntag]").forEach(b=>b.onclick=()=>{newsTag=b.dataset.ntag;LS.set("newstag",newsTag);render()});
+  document.querySelectorAll("[data-nsave]").forEach(b=>b.onclick=()=>{const i=((D.meta.news||{}).items||[]).find(x=>x.url===b.dataset.nsave);if(!i)return;
+    prepAct(()=>putRow("prep_notes",rid("n"),null,null,{text:i.title.slice(0,2000),kind:"resource",url:i.url,status:"inbox",created_at:new Date().toISOString()}),"Saved to your inbox as a resource.")})}
 function libraryP(){const rs=libRows("resource");
   return `${libEditorP()}<button class="btn block primary" data-lnew="resource">Add a resource</button>${Lib.C.resource_status.map(st=>{const xs=rs.filter(r=>r.status===st);return xs.length?`<h3 style="margin:14px 0 6px;text-transform:capitalize">${esc(st)}</h3>${xs.map(r=>`<div class="card"><div class="row2"><span class="grow">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}<br><span class="meta" style="font-size:12px">${esc(r.kind)} · ${esc(pTopicT(r.topic))}</span></span><button class="btn sm" data-ledit="${esc(r.id)}">Open</button></div></div>`).join("")}`:""}).join("")}`}
 function bindLib(){const m=$("main");
@@ -944,7 +1051,7 @@ function bindMain(){
   if(tab==="jobs"&&!openJob){const q=$("q");if(q)q.oninput=()=>{fQuery=q.value;clearTimeout(qTimer);
       qTimer=setTimeout(()=>{const r=$("jobsRes");if(!r)return;r.innerHTML=jobsResHtml();bindJobsList();bindJobSearch()},140)};
     bindJobsList()}
-  if(tab==="study"){document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{studyView=b.dataset.sv;libEdit=null;LS.set("sview",studyView);render()});bindLib();
+  if(tab==="study"){document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{studyView=b.dataset.sv;libEdit=null;LS.set("sview",studyView);render()});bindLib();bindNews();
     if($("goTree"))$("goTree").onclick=()=>{heroView="training";LS.set("heroview",heroView);tab="hero";LS.set("tab",tab);openTrack=null;render();scrollTo(0,0)};
     document.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{openTrack=b.dataset.track;history.pushState({s:1},"");render()});
     document.querySelectorAll("[data-comp]").forEach(b=>b.onclick=()=>{pf={q:"",pattern:"",list:"c:"+b.dataset.comp,open:false};studyView="problems";render();scrollTo(0,0)});

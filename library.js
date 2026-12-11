@@ -75,14 +75,46 @@
       miss.push("an explanation of it done alone (log an attempt: Explain, solved alone)");
     return miss;
   }
+  /* questions you were asked, from the interview journal: one per line of "What they asked" (prep/library.py
+     interview_questions, the same rules) */
+  const IV_TYPES = [[/\bdesign (a|an|the)\b|system design|\bscale\b/i, "system design"],
+    [/tell me about|a time (when|you)|describe a situation|why (do you|this company|are you)/i, "behavioural"],
+    [/\b(class|classes|object-oriented|LLD|parking lot)\b/i, "LLD"],
+    [/\b(array|string|linked list|tree|graph|leetcode|given an?|subarray|substring)\b/i, "coding"]];
+  function interviewQuestions(ivs) {
+    const out = [];
+    for (const iv of ivs || []) {
+      const lines = String(iv.asked || "").split(/\n+/).map(s => s.replace(/^\s*(?:\d+[.)]|[-*\u2022])\s*/, "").trim()).filter(s => s.length >= 8);
+      lines.slice(0, 20).forEach((t, i) => {
+        const ty = IV_TYPES.find(([re]) => re.test(t));
+        out.push({ id: `iv:${iv.id}:q${i}`, title: t.slice(0, 200), type: ty ? ty[1] : "concept", role: "both", topic: (iv.topics || [])[0] || "",
+          difficulty: "medium", companies: iv.company ? [iv.company] : [], url: "", builtin: false, interview: iv.id,
+          source: (iv.kind === "mock" ? "Mock interview" : "Interview") + (iv.company ? ": " + iv.company : "") + (iv.round ? ", " + iv.round : "") });
+      });
+    }
+    return out;
+  }
+  /* topics that came up in interviews that went badly or unsure, most often first: where interviews keep catching you */
+  function interviewWeak(ivs) {
+    const by = {};
+    for (const iv of ivs || []) {
+      if (iv.went !== "bad" && iv.went !== "unsure") continue;
+      for (const k of iv.topics || []) {
+        const w = by[k] = by[k] || { topic: k, bad: 0, unsure: 0, companies: [] };
+        w[iv.went] += 1;
+        if (iv.company && w.companies.indexOf(iv.company) < 0) w.companies.push(iv.company);
+      }
+    }
+    return Object.values(by).sort((a, b) => (b.bad * 2 + b.unsure) - (a.bad * 2 + a.unsure) || a.topic.localeCompare(b.topic));
+  }
   /* the question bank with your record on each (attempts / reviews whose ref is the question id) */
-  function bank(builtin, mine, attempts, reviews) {
+  function bank(builtin, mine, attempts, reviews, interviews) {
     const by = {}; for (const a of attempts || []) (by[a.ref] = by[a.ref] || []).push(a);
     const rev = {}; for (const r of reviews || []) for (const h of r.history || []) if (h.at && h.at > (rev[r.ref] || "")) rev[r.ref] = h.at;
-    return (builtin || []).concat((mine || []).map(q => Object.assign({}, q, { companies: q.company ? [q.company] : [], builtin: false }))).map(q => {
+    return (builtin || []).concat((mine || []).map(q => Object.assign({}, q, { companies: q.company ? [q.company] : [], builtin: false })), interviewQuestions(interviews)).map(q => {
       const at = (by[q.id] || []).slice().sort((a, b) => (a.at || "").localeCompare(b.at || ""));
       return Object.assign({}, q, { attempts: at.length, alone: at.filter(solvedAlone).length, last_result: at.length ? at[at.length - 1].result : null, last_reviewed: rev[q.id] || null });
     });
   }
-  root.Lib = { C, FORMS, form, read, storyGaps, explainMissing, bank, solvedAlone };
+  root.Lib = { C, FORMS, form, read, storyGaps, explainMissing, bank, interviewQuestions, interviewWeak, solvedAlone };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -10,7 +10,7 @@
   "use strict";
   const DEFAULTS = {
     on: false,
-    types: { daily: false, reviews: true, weekly: true, scheduled: true, jobs: true, comeback: true, newjobs: true },
+    types: { daily: false, reviews: true, weekly: true, scheduled: true, jobs: true, comeback: true, newjobs: true, marks: true },
     daily_at: "19:00",                       // the day's one reminder: reviews due and, if you want it, a gentle prompt
     weekly: { day: 0, at: "10:00" },          // 0 = Sunday: the week in review
     quiet: { from: "22:00", to: "08:00" },
@@ -20,7 +20,8 @@
   };
   const TYPES = { daily: "A gentle daily prompt (only on days you haven't studied yet)", reviews: "Reviews due",
     weekly: "The weekly review", scheduled: "Tasks you set a reminder on", jobs: "Interviews and follow-ups",
-    comeback: "A small restart after 4 or more days away", newjobs: "New postings at your score (with job search on): apply in the first hour" };
+    comeback: "A small restart after 4 or more days away", newjobs: "New postings at your score (with job search on): apply in the first hour",
+    marks: "Answers you typed on the phone, once the PC's AI has marked them" };
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const STALE_MIN = 6 * 60;
   const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -92,7 +93,7 @@
     if (back) add("back:" + last, day + "T" + S.daily_at, "Welcome back",
       `It's been ${away} days. One small task, 15 minutes, is a good restart.${plan.missed ? " Your plan: " + plan.missed : ""}`, "./#/today", "comeback");
     // the day's one reminder
-    const due = (inp.reviews || []).filter(r => r && (r.status || "active") === "active" && (r.due || "9999") <= day).length;
+    const due = (inp.reviews || []).filter(r => r && (r.status || "active") === "active" && !r.pending && (r.due || "9999") <= day).length;
     const prompt = T.daily && !back && !studied.has(day) && !rest(day);
     if ((T.reviews && due) || prompt) {
       const title = T.reviews && due ? `${plural(due, "review")} due today` : "Ready for today's prep?";
@@ -133,6 +134,13 @@
         add("new:" + j.id, local(new Date(f), tz), `New: ${j.title} at ${j.company}`, `${isNaN(p) ? "Found" : "Posted"} ${when}, score ${j.score}. Applying early counts most.`, "./#/jobs", "newjob");
       }
     }
+    // answers typed on the phone, marked by the PC's local AI when it was next on
+    if (T.marks) for (const r of inp.reviews || []) {
+      const m = r && r.marked;
+      if (!m || m.seen || !m.at || isNaN(Date.parse(m.at))) continue;
+      add("marks:" + (r.id || r.title) + ":" + m.at, local(new Date(m.at), tz), "Your answer is marked",
+        `${r.title}: ${(m.got || []).length} of ${m.of || 0} key points.`, "./#/today", "marks");
+    }
     return out.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
   }
 
@@ -151,18 +159,24 @@
       if (ids.has(r.id)) continue;
       ids.add(r.id);
       if (r.at > nowL || toMs(nowL) - toMs(r.at) >= STALE_MIN * 6e4 || seen.has(r.id)) continue;
-      if (r.kind !== "interview" && r.kind !== "newjob") { if (used >= S.max_per_day) continue; used++; }
+      if (r.kind !== "interview" && r.kind !== "newjob" && r.kind !== "marks") { if (used >= S.max_per_day) continue; used++; }
       out.push(r);
     }
-    // several new postings at once: one notification
-    const nj = out.filter(r => r.kind === "newjob");
+    // several new postings, or several marked answers, at once: one notification each
+    let res = out;
+    const nj = res.filter(r => r.kind === "newjob");
     if (nj.length > 1) {
-      const rest = out.filter(r => r.kind !== "newjob");
-      rest.push({ id: nj.map(r => r.id).join(","), ids: nj.map(r => r.id), at: nj[0].at, kind: "newjob", url: "./#/jobs",
+      res = res.filter(r => r.kind !== "newjob");
+      res.push({ id: nj.map(r => r.id).join(","), ids: nj.map(r => r.id), at: nj[0].at, kind: "newjob", url: "./#/jobs",
         title: `${nj.length} new postings at your score`, body: nj.slice(0, 4).map(r => r.title.slice(5)).join("; ") + (nj.length > 4 ? "; ..." : "") });
-      return rest;
     }
-    return out;
+    const mk = res.filter(r => r.kind === "marks");
+    if (mk.length > 1) {
+      res = res.filter(r => r.kind !== "marks");
+      res.push({ id: mk.map(r => r.id).join(","), ids: mk.map(r => r.id), at: mk[0].at, kind: "marks", url: "./#/today",
+        title: `${mk.length} answers marked`, body: mk.slice(0, 4).map(r => r.body.split(":")[0]).join("; ") + (mk.length > 4 ? "; ..." : "") });
+    }
+    return res;
   }
 
   /* ---------------- Web Push with WebCrypto (browser, Node 18+, Deno) ---------------- */
@@ -214,6 +228,21 @@
 
   /* ---------------- the cloud sender: one run (every 15 minutes, from pg_cron) ----------------
      env: {url (project URL), key (service-role key), token (the request's x-remind-token), now, fetch} */
+  /* the number on the app icon: what needs you today (reviews due, follow-ups due or overdue, interviews today).
+     Shown by the phone app when it's open and carried by every reminder, so it's right with the app closed too. */
+  function badgeCount(inp, now) {
+    const S = settings(inp.settings), day = local(now || new Date(), S.tz || "UTC").slice(0, 10);
+    let n = (inp.reviews || []).filter(r => r && (r.status || "active") === "active" && !r.pending && (r.due || "9999") <= day).length;
+    for (const j of inp.jobs || []) {
+      if (!j || ["Skipped", "Rejected", "Offer"].indexOf(j.status) >= 0 || j.closed_at) continue;
+      if (j.follow_up && j.follow_up.slice(0, 10) <= day) n++;
+      let ivs = j.interviews;
+      if (typeof ivs === "string") { try { ivs = JSON.parse(ivs); } catch (e) { ivs = []; } }
+      for (const iv of ivs || []) if (iv && (iv.at || "").slice(0, 10) === day) n++;
+    }
+    return n;
+  }
+
   async function run(env) {
     const F = env.fetch || fetch, H = { apikey: env.key, Authorization: "Bearer " + env.key, "Content-Type": "application/json" };
     const get = async path => { const r = await F(env.url + "/rest/v1/" + path, { headers: H }); if (!r.ok) throw new Error(path.split("?")[0] + ": " + r.status); return r.json(); };
@@ -234,14 +263,14 @@
       const since = Date.now() - 40 * 864e5;
       const inp = { settings: st, weekdays: g("weekdays") || {}, days, jobsearch: g("settings:jobsearch") || {},
         sessions: (await rows("prep_sessions")).map(r => r.data).filter(s => Date.parse(s.started_at || 0) > since),
-        reviews: (await rows("prep_reviews")).map(r => r.data),
+        reviews: (await rows("prep_reviews")).map(r => Object.assign({}, r.data, { id: r.id })),
         tasks: (await rows("prep_tasks")).map(r => Object.assign({}, r.data, { id: r.id })).filter(t => t.remind_at),
         jobs: await get(`jobs?select=id,title,company,status,follow_up,interviews,score,found_at,posted_at,closed_at&owner=eq.${owner}`),
         sent: (await get(`push_log?select=id,day&owner=eq.${owner}`)).map(x => ({ id: x.id.slice(owner.length + 1), day: x.day })) };
-      const list = due(inp, now);
+      const list = due(inp, now), badge = badgeCount(inp, now);
       for (const m of list) {
         for (const s of subs.filter(x => x.owner === owner)) {
-          const code = await send(s, { title: m.title, body: m.body, url: m.url, tag: m.id }, vapid, F);
+          const code = await send(s, { title: m.title, body: m.body, url: m.url, tag: m.id, badge }, vapid, F);
           if (code === 404 || code === 410) {          // the phone dropped this subscription
             await F(env.url + "/rest/v1/push_subscriptions?endpoint=in.(" + encodeURIComponent('"' + s.endpoint + '"') + ")", { method: "DELETE", headers: H });
             gone++;
@@ -285,7 +314,7 @@
       max_per_day: parseInt(v("max"), 10), intentions: { short: (v("short") || "").trim(), missed: (v("missed") || "").trim() }, tz };
   }
 
-  const Rem = { DEFAULTS, TYPES, DAYS, settings, problems, local, inQuiet, shift, today, due, encrypt, vapidHeader, send, run, b64u, unb64u, form, read, when };
+  const Rem = { DEFAULTS, TYPES, DAYS, settings, problems, local, inQuiet, shift, today, due, badgeCount, encrypt, vapidHeader, send, run, b64u, unb64u, form, read, when };
   if (typeof module !== "undefined" && module.exports) module.exports = Rem;
   root.Rem = Rem;
 })(typeof self !== "undefined" ? self : typeof globalThis !== "undefined" ? globalThis : this);

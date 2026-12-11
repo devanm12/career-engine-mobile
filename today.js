@@ -143,5 +143,75 @@
     return 0;
   }
 
-  root.Today = { rank, week, effort, dayMinutes, CAP, nextReview, INTERVALS };
+  /* successive relearning (prep/memory.py, the same rules): a review you missed comes back once more the same day,
+     until you get it; that retry doesn't move the schedule. passed = recalled alone or with a small prompt */
+  const PASSED = ["recalled", "prompt"];
+  function reviewAfter(r, outcome, today) {
+    const retry = r.again === today, out = { retry };
+    if (retry) { out.again = PASSED.indexOf(outcome) >= 0 ? null : today; return out; }
+    out.step = nextReview(r.step || 0, outcome);
+    out.again = PASSED.indexOf(outcome) >= 0 ? null : today;
+    return out;
+  }
+  const isDue = (r, today) => !r.pending && ((r.due || "") <= today || r.again === today);   // pending: waiting for the PC's marks
+  /* the question a test of this review asks (prep/memory.py question_for): its n-th question on its n-th test, the
+     same one again on a same-day retry; its prompt when it has none */
+  /* what this test of a review is (prep/memory.py test_plan): with a quiz, tests alternate quiz, open question, quiz...;
+     a same-day retry repeats the test it retries */
+  const QUIZ_SIZE = 3;
+  function reviewTest(r, today) {
+    const qs = (r && r.questions) || [], quiz = (r && r.quiz) || [], ans = (r && r.answers) || [];
+    let n = ((r && r.history) || []).filter(h => !h.retry).length;
+    if (r && r.again === today && n) n -= 1;
+    const hasQuiz = quiz.length >= QUIZ_SIZE;
+    if (hasQuiz && n % 2 === 0) {
+      const start = (Math.floor(n / 2) * QUIZ_SIZE) % quiz.length;
+      return { mode: "quiz", idx: Array.from({ length: QUIZ_SIZE }, (_, j) => (start + j) % quiz.length) };
+    }
+    if (!qs.length) return { mode: "open", q: (r && r.prompt) || "Recall it without notes.", points: [] };
+    const i = (hasQuiz ? Math.floor(n / 2) : n) % qs.length;
+    return { mode: "open", q: qs[i], points: Array.isArray(ans[i]) ? ans[i].slice() : [] };
+  }
+  function reviewQuestion(r, today) {
+    const p = reviewTest(r, today);
+    return p.mode === "open" ? p.q : `Quick quiz: ${p.idx.length} questions`;
+  }
+  /* typed answers (prep/questions.py norm_answer, tita_ok) and a quiz's outcome (quiz_outcome) */
+  function normAnswer(s) {
+    s = String(s == null ? "" : s).toLowerCase().trim();
+    s = s.replace(/^(the|a|an) /, "").replace(/(?<=\d),(?=\d{3})/g, "").replace(/(?<!\d)[./]|[./](?!\d)/g, " ");
+    return s.replace(/[^a-z0-9./+*^%<>=]/g, "");
+  }
+  function titaOk(answer, accepted) {
+    const a = normAnswer(answer);
+    return !!a && (accepted || []).some(x => normAnswer(x) === a);
+  }
+  function quizOutcome(right, total) {
+    if (total <= 0) return "forgot";
+    return right >= total ? "recalled" : right >= total - 1 ? "partial" : "forgot";
+  }
+  /* multiple-choice options are stored right answer first; shown in an order fixed per review and question */
+  function optionOrder(n, seed) {
+    let h = 2166136261;
+    for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    const out = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  }
+  /* an open answer's outcome from the key points it covered (prep/questions.py points_outcome) */
+  function pointsOutcome(got, total) {
+    if (total <= 0) return "forgot";
+    return got >= total ? "recalled" : got * 2 >= total ? "partial" : "forgot";
+  }
+
+  /* try first, then get help (design: the learning research round): on a coding task the solution and lesson videos
+     open after TRY_FIRST minutes of trying, or earlier if you choose to look */
+  const TRY_FIRST = 20;
+  function isHelpLink(task, link) {
+    if (!task || task.kind !== "coding" || !link) return false;
+    const n = String(link[0] || ""), u = String(link[1] || "");
+    return /youtube\.com|youtu\.be/i.test(u) || /solution|video|walkthrough|editorial|explained/i.test(n);
+  }
+
+  root.Today = { rank, week, effort, dayMinutes, CAP, nextReview, INTERVALS, PASSED, reviewAfter, isDue, reviewQuestion, reviewTest, QUIZ_SIZE, normAnswer, titaOk, quizOutcome, optionOrder, pointsOutcome, TRY_FIRST, isHelpLink };
 })(typeof window !== "undefined" ? window : globalThis);
