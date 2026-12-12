@@ -13,7 +13,9 @@
      flame  {f: [[depth, start, width, name]], total}  a flame graph, the root at the bottom
      boxes  {n: {id: [label, col, row]}, e: [[a, b, label?]]}  boxes and arrows (an architecture)
      seq    {a: [actors], m: [[from, to, label]]}   a sequence diagram
-   Fig.render(f) returns HTML; Fig.alt(f) the text description; Fig.KINDS lists the kinds. */
+   Fig.render(f) returns HTML; Fig.alt(f) the text description; Fig.KINDS lists the kinds.
+   Fig.guide(g) draws a study item's guide (tracks.json 'guide': {names: a table figure, points: [[heading, text]]}),
+   folded by default. */
 (function (root) {
   "use strict";
   const KINDS = ["code", "table", "array", "tree", "graph", "grid", "line", "flame", "boxes", "seq"];
@@ -31,7 +33,9 @@
 .fig .fr{stroke:var(--surface);stroke-width:2}
 pre.fig-code{background:var(--surface2);border-radius:10px;padding:10px 12px;margin:6px 0 12px;overflow-x:auto;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre;-webkit-user-select:text;user-select:text}
 table.fig-table{border-collapse:collapse;margin:6px 0 12px;font-size:13.5px}
-table.fig-table th,table.fig-table td{border:1px solid var(--line);padding:5px 10px;text-align:left}table.fig-table th{background:var(--surface2);font-weight:600}`;
+table.fig-table th,table.fig-table td{border:1px solid var(--line);padding:5px 10px;text-align:left}table.fig-table th{background:var(--surface2);font-weight:600}
+details.guide{margin:6px 0 2px}details.guide>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;-webkit-user-select:none;user-select:none}
+details.guide .gwrap{overflow-x:auto}details.guide table.fig-table{font-size:12.5px}details.guide p{margin:6px 0;font-size:13.5px;line-height:1.5}`;
   function style() {
     if (typeof document === "undefined" || document.getElementById("figCss")) return;
     const s = document.createElement("style");
@@ -177,7 +181,13 @@ table.fig-table th,table.fig-table td{border:1px solid var(--line);padding:5px 1
     return svg(W, H, body, alt(f));
   }
   function boxes(f) {
-    const n = f.n || {}, ids = Object.keys(n), BW = 124, BH = 40, GX = 172, GY = 84;
+    // on a phone a wide diagram would shrink its labels to a few pixels: tighter spacing, and one wider than it is
+    // tall (4+ columns) is turned on its side so it runs top to bottom (the questions never refer to left or right)
+    const narrow = typeof innerWidth === "number" && innerWidth < 600;
+    let n = f.n || {};
+    const cols = Math.max(0, ...Object.values(n).map(v => v[1])), rows = Math.max(0, ...Object.values(n).map(v => v[2]));
+    if (narrow && cols >= 3 && cols > rows) n = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, [v[0], v[2], v[1]]]));
+    const ids = Object.keys(n), BW = narrow ? 112 : 124, BH = 40, GX = narrow ? 136 : 172, GY = narrow ? 70 : 84;
     const cx = k => 8 + n[k][1] * GX + BW / 2, cy = k => 8 + n[k][2] * GY + BH / 2;
     const w = 16 + Math.max(...ids.map(k => n[k][1])) * GX + BW, h = 16 + Math.max(...ids.map(k => n[k][2])) * GY + BH;
     const id = "figA" + (++uid);
@@ -192,7 +202,16 @@ table.fig-table th,table.fig-table td{border:1px solid var(--line);padding:5px 1
     }
     for (const k of ids) {
       const x = cx(k) - BW / 2, y = cy(k) - BH / 2;
-      body += `<rect class="${(f.hl || []).includes(k) ? "hl" : "box"}" x="${num(x)}" y="${num(y)}" width="${BW}" height="${BH}" rx="8"/><text x="${num(cx(k))}" y="${num(cy(k) + 4.5)}" text-anchor="middle" style="font-size:12.5px">${esc(n[k][0])}</text>`;
+      // a label too long for one line goes on two, split at the space nearest the middle
+      const lab = String(n[k][0]), fit = Math.floor((BW - 10) / 6.6);
+      let lines = [lab];
+      if (lab.length > fit && lab.includes(" ")) {
+        const sp = [...lab].map((c, i) => c === " " ? i : -1).filter(i => i > 0);
+        const at = sp.reduce((a, i) => Math.abs(i - lab.length / 2) < Math.abs(a - lab.length / 2) ? i : a, sp[0]);
+        lines = [lab.slice(0, at), lab.slice(at + 1)];
+      }
+      const fs = lines.some(l => l.length > fit) ? 11 : lines.length > 1 ? 11.5 : 12.5;
+      body += `<rect class="${(f.hl || []).includes(k) ? "hl" : "box"}" x="${num(x)}" y="${num(y)}" width="${BW}" height="${BH}" rx="8"/><text x="${num(cx(k))}" y="${num(cy(k) + (lines.length > 1 ? -2.5 : 4.5))}" text-anchor="middle" style="font-size:${fs}px">${lines.map((l, i) => `<tspan x="${num(cx(k))}" dy="${i ? 13 : 0}">${esc(l)}</tspan>`).join("")}</text>`;
     }
     return svg(w, h, body, alt(f));
   }
@@ -220,6 +239,14 @@ table.fig-table th,table.fig-table td{border:1px solid var(--line);padding:5px 1
       return `<p class="meta">${esc(alt(f))}</p>`;           // a figure that can't be drawn still says what it shows
     }
   }
-  root.Fig = { KINDS, render, alt };
+  function guide(g) {
+    if (!g || typeof g !== "object" || !(g.names || (g.points || []).length)) return "";
+    style();
+    const pts = (g.points || []).filter(p => Array.isArray(p) && p.length === 2);
+    return `<details class="guide"><summary>Guide${g.names ? ": names on each cloud and what to know" : ""}</summary>` +
+      (g.names ? `<div class="gwrap">${render(g.names)}</div>` : "") +
+      pts.map(([h, t]) => `<p><b>${esc(h)}.</b> ${esc(t)}</p>`).join("") + `</details>`;
+  }
+  root.Fig = { KINDS, render, alt, guide };
   if (typeof module !== "undefined") module.exports = root.Fig;
 })(typeof window !== "undefined" ? window : globalThis);

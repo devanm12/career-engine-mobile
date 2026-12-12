@@ -250,6 +250,15 @@
     if (!cfg || !env.token || env.token !== cfg.token) return { ok: false, status: 401, error: "wrong or missing token" };
     const vapid = { public: cfg.vapid_public, d: cfg.vapid_private, subject: cfg.subject };
     const subs = await get("push_subscriptions?select=endpoint,owner,keys");
+    /* a one-off message from the PC (the release code): straight to every subscribed phone, no reminder rules, not
+       logged. Only callers holding the token get here. */
+    if (env.direct) {
+      const d = env.direct;
+      if (typeof d.title !== "string" || typeof d.body !== "string" || !d.title.trim()) return { ok: false, status: 400, error: "a direct message needs a title and a body" };
+      let sent = 0;
+      for (const s of subs) if ((await send(s, { title: d.title.slice(0, 120), body: d.body.slice(0, 400), url: "./", tag: "direct" }, vapid, F)) < 300) sent++;
+      return { ok: true, direct: true, sent };
+    }
     const owners = [...new Set(subs.map(s => s.owner))], now = env.now || new Date();
     let sent = 0, gone = 0;
     for (const owner of owners) {

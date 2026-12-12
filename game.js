@@ -148,17 +148,23 @@
     for (let wk = met(thisWeek) ? thisWeek : addDays(thisWeek, -7); met(wk); wk = addDays(wk, -7)) weekly++;
     // daily streak: a day with 15+ focused minutes or a review; planned rest days are skipped; freezes earned
     const days = inp.days || {}, first = Object.keys(active).concat(Object.keys(reviewDays)).sort()[0];
-    let daily = 0, best = 0, freezes = 0, used = 0, goalWeeks = 0;
+    let daily = 0, best = 0, freezes = 0, used = 0, goalWeeks = 0, missed = 0, comebackToday = 0;
     if (first) {
       for (let d = first; d <= today; d = addDays(d, 1)) {
         if (new Date(d + "T00:00").getDay() === 1 && d > first && met(addDays(d, -7))) {  // a goal week just ended
           goalWeeks++; if (goalWeeks % 2 === 0) freezes = Math.min(2, freezes + 1);
         }
         const qual = (active[d] || 0) >= 15 || reviewDays[d];
-        if (qual) { daily++; best = Math.max(best, daily); continue; }
+        if (qual) {
+          if (missed) {      // the first study day after a gap: a small welcome-back bonus, not only a lost streak
+            add(d + "T21:00:00", 20, 15, `Welcome back after ${missed} day${missed === 1 ? "" : "s"} away`, "endurance");
+            if (d === today) comebackToday = missed;
+            missed = 0;
+          }
+          daily++; best = Math.max(best, daily); continue; }
         if (d === today || (days[d] || {}).type === "rest") continue;   // today isn't over; rest never breaks it
         if (daily && freezes) { freezes--; used++; continue; }
-        daily = 0;
+        daily = 0; missed++;
       }
     }
     // bosses (GAME_PLAN.md 6): a real challenge passed is the biggest milestone
@@ -176,7 +182,7 @@
       { id: "explain1", title: "Explain one concept without notes", need: 1, coins: 25, count: wk => (inp.attempts || []).filter(a => inWk(a.at, wk) && a.kind === "explain" && solvedAlone(a)).length },
       { id: "build1", title: "Finish one small build", need: 1, coins: 30, count: wk => (inp.attempts || []).filter(a => inWk(a.at, wk) && a.kind === "build").length },
       { id: "mistakes2", title: "Retry 2 past mistakes", need: 2, coins: 25, when: () => hasMistakes, count: wk => revHist.filter(h => h.kind === "mistake" && inWk(h.at, wk)).length },
-      { id: "timed1", title: "One mock interview or timed practice", need: 1, coins: 40, count: wk => sessOn.filter(s => inWk(s.started_at, wk) && s.track === "practice").length + (inp.attempts || []).filter(a => inWk(a.at, wk) && /^practice\//.test(a.topic || "")).length },
+      { id: "timed1", title: "One mock interview or timed practice", need: 1, coins: 40, count: wk => sessOn.filter(s => inWk(s.started_at, wk) && s.track === "practice").length + (inp.attempts || []).filter(a => inWk(a.at, wk) && (/^practice\//.test(a.topic || "") || (a.source || {}).type === "mock interview")).length },
       { id: "path3", title: "Three sessions on your study path", need: 3, coins: 25, count: wk => sessOn.filter(s => inWk(s.started_at, wk) && s.on && (+s.minutes || 0) >= 10).length },
       { id: "reviews5", title: "Do 5 reviews", need: 5, coins: 20, count: wk => revHist.filter(h => inWk(h.at, wk)).length }];
     const questRow = wk => ((rows.find(r => r.id === "quests:" + wk) || {}).data) || {};
@@ -213,7 +219,7 @@
       ["first_competent", "First topic Competent", "Reach Competent in any topic", () => [...claims].some(c => c.startsWith("claim:topic:"))],
       ["first_design", "First design explained", "Explain a system design out loud, alone", () => alone.some(a => a.kind === "explain" && /^hld\//.test(a.topic || ""))],
       ["first_project", "First AI project", "Finish a build in the AI Projects topic", () => (inp.attempts || []).some(a => a.kind === "build" && /^genai\/projects/.test(a.topic || ""))],
-      ["first_mock", "First mock interview", "A mock interview or timed practice", () => sessOn.some(s => s.track === "practice") || (inp.attempts || []).some(a => /^practice\//.test(a.topic || ""))],
+      ["first_mock", "First mock interview", "A mock interview or timed practice", () => sessOn.some(s => s.track === "practice") || (inp.attempts || []).some(a => /^practice\//.test(a.topic || "") || (a.source || {}).type === "mock interview")],
       ["redo", "Did it without AI", "Redo alone a task you first did with AI help", () => sessOn.some(s => s.src === "verify" && (+s.ai_level || 0) <= 1)],
       ["first_boss", "First boss", "Pass a boss challenge", () => [...claims].some(c => c.startsWith("claim:boss:"))],
       ["all_bosses", "Every boss", "Pass all five boss challenges", () => BOSS_LIST.length > 0 && BOSS_LIST.every(b => claims.has("claim:boss:" + b.id))],
@@ -264,9 +270,17 @@
     const g = { atLeast, owned, ladder, equip, gearBonus, ageIndex: AGES.indexOf(age), wage: wage(now.toISOString()) / 0.2,
       xp: Math.round(xp), level, levelXp: xpFor(level), nextXp: xpFor(level + 1), coins: Math.floor(earned) - spent,
       earned: Math.floor(earned), spent, stats, statXp, competent, bosses, age, nextAge, morale: Math.min(100, morale0 + homeMorale),
-      streak: { daily, best, weekly, freezes, used }, log: log.slice(0, 60), claimsNeeded: need, path: pathState, pathXp: Math.round(pathXp),
+      streak: { daily, best, weekly, freezes, used },
+      comeback: comebackToday ? { missed: comebackToday, earned: true } : missed ? { missed, earned: false } : null, log: log.slice(0, 60), claimsNeeded: need, path: pathState, pathXp: Math.round(pathXp),
       weekMet: met(thisWeek), passiveToday: Math.round(passive[today] || 0), quests, questWeek: thisWk, questSwaps: (qr.swapped || []).length,
       achievements, activeDays: active, bossList: BOSS_LIST.map(b => Object.assign({ passed: claims.has("claim:boss:" + b.id) }, b)) };
+    // how the day is going, for the hero's mood (gameart.js dayMood): today's goal met, full days missed before today,
+    // and a boss beaten in the last two days
+    const before = Object.keys(active).concat(Object.keys(reviewDays)).filter(d => d < today).sort().pop();
+    g.todayDone = (active[today] || 0) >= 15 || !!reviewDays[today];
+    g.gapDays = before ? Math.max(0, Math.round((new Date(today + "T00:00") - new Date(before + "T00:00")) / 864e5) - 1) : 0;
+    const lastBoss = rows.filter(r => r.id.startsWith("claim:boss:")).map(r => (r.data || {}).at || "").sort().pop();
+    g.bossRecent = !!lastBoss && now - new Date(lastBoss) < 2 * 864e5;
     // expeditions: the destination, the history, and the sessions whose expedition hasn't been written yet
     const dest = rows.find(r => r.id === "equip:expedition"), dp = dest && PLACES.find(p => p.id === (dest.data || {}).item);
     g.exps = exps.sort((a, b) => (b.at || "").localeCompare(a.at || ""));
@@ -288,141 +302,7 @@
     return g;
   }
 
-  /* a placeholder hero (an SVG drawing per age) until your pictures arrive (GAME_PLAN.md section 9) */
-  const COLORS = { wanderer: ["#b49a76", "#8c7355", "#6b5a44"], squire: ["#9a6b43", "#7a7f88", "#5b4030"],
-    knight: ["#9aa7b6", "#c9ced6", "#6a5038"], arcane: ["#5c6fb3", "#a99be8", "#2e2a55"], star: ["#2b3242", "#5ee7ff", "#c0c8d8"] };
-  /* The idle animation: CSS loops on the drawing's parts (breathing, blinking, the staff swaying, extras per age),
-     and a hop when you tap the hero on the Hero page. The style travels inside the SVG, so the PC and the phone both
-     get it; it stops when the device asks for reduced motion. Each drawing blinks on its own random beat. */
-  const HERO_CSS = `.hr{overflow:visible}.hr *{transform-box:view-box}
-.hr .hr-up{animation:hr-breath 3.6s ease-in-out infinite;transform-origin:60px 112px}
-.hr .hr-head{animation:hr-tilt 7.2s ease-in-out infinite;transform-origin:60px 74px}
-.hr .hr-eyes{animation:hr-blink 5.2s infinite;transform-box:fill-box;transform-origin:center}
-.hr .hr-staff{animation:hr-sway 4.8s ease-in-out infinite;transform-origin:24px 128px}
-.hr .hr-shadow{animation:hr-shade 3.6s ease-in-out infinite;transform-origin:60px 132px}
-.hr .hr-glow{animation:hr-glow 4s ease-in-out infinite}
-.hr .hr-spark{animation:hr-spark 3.2s ease-in infinite;opacity:0}
-.hr .hr-drone{animation:hr-bob 2.6s ease-in-out infinite;transform-origin:104px 20px}
-.hr .hr-visor{animation:hr-visor 2.2s ease-in-out infinite}
-.hr.hr-hop .hr-all{animation:hr-hop .55s cubic-bezier(.3,.7,.4,1);transform-origin:60px 130px}
-.hr.hr-hop .hr-shadow{animation:hr-shadhop .55s cubic-bezier(.3,.7,.4,1)}
-@keyframes hr-breath{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-1.4px) scale(1.012,1.018)}}
-@keyframes hr-tilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-1.6deg)}70%{transform:rotate(1.2deg)}}
-@keyframes hr-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
-@keyframes hr-sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(2deg)}}
-@keyframes hr-shade{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.95)}}
-@keyframes hr-glow{0%,100%{opacity:.08}50%{opacity:.2}}
-@keyframes hr-spark{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translateY(-26px)}}
-@keyframes hr-bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(4deg)}}
-@keyframes hr-visor{0%,100%{opacity:.18}50%{opacity:.42}}
-@keyframes hr-hop{0%{transform:scale(1.06,.92)}35%{transform:translateY(-8px) scale(.97,1.03)}70%{transform:translateY(0) scale(1.05,.94)}100%{transform:none}}
-@keyframes hr-shadhop{0%{transform:scaleX(1.05)}35%{transform:scaleX(.7);opacity:.05}70%{transform:scaleX(1.06)}100%{transform:none}}
-.hr .hr-sweat,.hr .hr-road,.hr .hr-burst,.hr .hr-lvltxt{opacity:0}
-/* now and then (idle), or when tapped: look around, wave, stretch */
-.hr.hr-look .hr-lookg{animation:hr-look 2.4s ease-in-out}
-.hr.hr-wave .hr-rarm{animation:hr-wave 1.8s ease-in-out;transform-origin:89px 86px}
-.hr.hr-stretch .hr-up{animation:hr-stretch 1.7s ease-in-out;transform-origin:60px 112px}
-.hr.hr-stretch .hr-rarm{animation:hr-reach 1.7s ease-in-out;transform-origin:89px 86px}
-/* while you study with no destination: practising strikes with the staff, a bead of sweat */
-.hr.hr-train .hr-staff{animation:hr-strike 1.2s cubic-bezier(.5,0,.3,1) infinite;transform-origin:31px 86px}
-.hr.hr-train .hr-up{animation:hr-breath 1.2s ease-in-out infinite}
-.hr.hr-train .hr-sweat{animation:hr-sweat 2.4s ease-in infinite}
-/* while you study with a destination: out on the expedition, marching, the road going by */
-.hr.hr-away .hr-legl{animation:hr-step .8s ease-in-out infinite;transform-origin:46px 106px}
-.hr.hr-away .hr-legr{animation:hr-step .8s ease-in-out infinite reverse;transform-origin:73px 106px}
-.hr.hr-away .hr-all{animation:hr-march .4s ease-in-out infinite alternate}
-.hr.hr-away .hr-staff{animation:hr-sway 1.6s ease-in-out infinite;transform-origin:24px 128px}
-.hr.hr-away .hr-road{opacity:.5;animation:hr-road .8s linear infinite}
-/* a new level: a big jump, gold rays and a word */
-.hr.hr-lvl .hr-all{animation:hr-jump 1.1s cubic-bezier(.3,.7,.4,1);transform-origin:60px 130px}
-.hr.hr-lvl .hr-burst{animation:hr-burst 1.8s ease-out;transform-origin:60px 62px}
-.hr.hr-lvl .hr-lvltxt{animation:hr-lvltxt 2.6s ease-out}
-@keyframes hr-look{0%,100%{transform:translateX(0)}18%,40%{transform:translateX(-4px)}58%,82%{transform:translateX(4px)}}
-@keyframes hr-wave{0%,100%{transform:rotate(0)}18%{transform:rotate(-146deg)}34%{transform:rotate(-120deg)}50%{transform:rotate(-148deg)}66%{transform:rotate(-120deg)}82%{transform:rotate(-142deg)}}
-@keyframes hr-stretch{0%,100%{transform:none}40%,60%{transform:translateY(-3px) scale(1.03,1.07)}}
-@keyframes hr-reach{0%,100%{transform:none}40%,60%{transform:rotate(-160deg)}}
-@keyframes hr-strike{0%,100%{transform:rotate(0)}35%{transform:rotate(-20deg)}48%{transform:rotate(16deg)}62%{transform:rotate(10deg)}}
-@keyframes hr-sweat{0%{opacity:0;transform:translateY(0)}15%{opacity:.85}70%{opacity:.85}100%{opacity:0;transform:translateY(10px)}}
-@keyframes hr-step{0%,100%{transform:rotate(14deg)}50%{transform:rotate(-14deg)}}
-@keyframes hr-march{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
-@keyframes hr-road{from{stroke-dashoffset:0}to{stroke-dashoffset:24}}
-@keyframes hr-jump{0%{transform:scale(1.04,.95)}30%{transform:translateY(-22px) scale(.98,1.03)}55%{transform:translateY(-22px) rotate(-4deg)}80%{transform:translateY(0) scale(1.03,.96)}100%{transform:none}}
-@keyframes hr-burst{0%{opacity:0;transform:scale(.4) rotate(0)}25%{opacity:.95}100%{opacity:0;transform:scale(1.25) rotate(25deg)}}
-@keyframes hr-lvltxt{0%{opacity:0;transform:translateY(8px)}20%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.hr *,.hr.hr-hop .hr-all,.hr.hr-hop .hr-shadow{animation:none!important}.hr .hr-spark{opacity:0}.hr.hr-away .hr-road{opacity:0}}`;
-  /* opts: mood "train" (studying, no destination) or "away" (studying, out on an expedition); level, to celebrate a new
-     one the first time the hero is shown after it */
-  const LVL_KEY = "eonova.hero.level";
-  function heroSvg(ageId, size, opts) {
-    opts = opts || {};
-    let react = "";
-    if (opts.level) try {
-      const last = +(localStorage.getItem(LVL_KEY) || 0);
-      if (last && opts.level > last) react = " hr-lvl";
-      if (opts.level !== last) localStorage.setItem(LVL_KEY, String(opts.level));
-    } catch (e) { /* no storage: no celebration */ }
-    const mood = opts.mood === "train" ? " hr-train" : opts.mood === "away" ? " hr-away" : "";
-    const [body, helm, trim] = COLORS[ageId] || COLORS.wanderer, s = size || 160;
-    const glow = ageId === "arcane" || ageId === "star", skin = ageId === "wanderer" ? "#e9dcc6" : ageId === "star" ? trim : "#eef0f3",
-      star = ageId === "star", face = star ? "#141c2a" : ageId === "wanderer" ? "#e9dcc6" : "#eef0f3", eye = star ? helm : "#2a2a2a";
-    const blink = `animation-delay:-${(Math.random() * 5).toFixed(2)}s`;
-    const sparks = ageId !== "arcane" ? "" : [[24, 30, 0], [14, 52, 1.1], [34, 44, 2.2]].map(([x, y, d]) =>
-      `<circle class="hr-spark" cx="${x}" cy="${y}" r="1.8" fill="${helm}" style="animation-delay:${d}s"/>`).join("");
-    const drone = ageId !== "star" ? "" : `<g class="hr-drone"><rect x="97" y="16" width="14" height="7" rx="3.5" fill="${trim}"/>` +
-      `<circle cx="104" cy="19.5" r="2" fill="${helm}"/><line x1="99" y1="16" x2="97" y2="13" stroke="${trim}" stroke-width="1.2"/>` +
-      `<line x1="109" y1="16" x2="111" y2="13" stroke="${trim}" stroke-width="1.2"/></g>`;
-    const rays = Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, c = Math.cos(a), s2 = Math.sin(a);
-      return `<line x1="${(60 + c * 50).toFixed(1)}" y1="${(62 + s2 * 50).toFixed(1)}" x2="${(60 + c * 64).toFixed(1)}" y2="${(62 + s2 * 64).toFixed(1)}"/>`; }).join("");
-    return `<svg class="hr${mood}${react}" viewBox="0 0 120 140" width="${s}" height="${Math.round(s * 140 / 120)}" role="img" aria-label="Your hero"><style>${HERO_CSS}</style>
-      ${glow ? `<circle class="hr-glow" cx="60" cy="70" r="56" fill="${helm}" opacity=".12"/>` : ""}
-      <g class="hr-burst" stroke="#d9a400" stroke-width="3" stroke-linecap="round">${rays}</g>
-      <line class="hr-road" x1="12" y1="137" x2="108" y2="137" stroke="${trim}" stroke-width="2" stroke-linecap="round" stroke-dasharray="10 14"/>
-      <ellipse class="hr-shadow" cx="60" cy="132" rx="34" ry="5" fill="#000" opacity=".12"/>
-      <g class="hr-all">
-      <g class="hr-staff"><line x1="22" y1="30" x2="26" y2="130" stroke="${trim}" stroke-width="4" stroke-linecap="round"/>
-      ${ageId !== "wanderer" ? `<path d="M17 30.2 L21.3 12 L27 29.8 Z" fill="${ageId === "star" ? helm : "#8d96a3"}"/>` : ""}
-      <line x1="31" y1="86" x2="25.5" y2="96" stroke="${body}" stroke-width="7" stroke-linecap="round"/>
-      <circle cx="25" cy="97" r="4.6" fill="${skin}"/></g>
-      <g class="hr-legl"><rect x="40" y="104" width="13" height="24" rx="5" fill="${trim}"/></g><g class="hr-legr"><rect x="67" y="104" width="13" height="24" rx="5" fill="${trim}"/></g>
-      <g class="hr-up">
-      <path d="M34 74 Q60 64 86 74 L90 110 Q60 118 30 110 Z" fill="${body}"/>
-      <rect x="34" y="96" width="52" height="6" rx="3" fill="${trim}" opacity=".8"/>
-      <g class="hr-rarm"><line x1="89" y1="86" x2="93" y2="101" stroke="${body}" stroke-width="7" stroke-linecap="round"/><circle cx="93.5" cy="103" r="4.6" fill="${skin}"/></g>
-      <circle cx="31" cy="84" r="8" fill="${body}"/><circle cx="89" cy="84" r="8" fill="${body}"/>
-      <g class="hr-head">
-      <path d="M26 46 Q26 10 60 10 Q94 10 94 46 L94 62 Q94 74 82 74 L38 74 Q26 74 26 62 Z" fill="${helm}"/>
-      <rect x="36" y="34" width="48" height="32" rx="6" fill="${face}"/>
-      <g class="hr-lookg"><g class="hr-eyes" style="${blink}"><ellipse cx="51" cy="50" rx="3" ry="6" fill="${eye}"/><ellipse cx="69" cy="50" rx="3" ry="6" fill="${eye}"/></g></g>
-      <path class="hr-sweat" d="M97 38 q3 5 0 7 q-3 -2 0 -7z" fill="#7cc4f2"/>
-      ${star ? `<ellipse cx="51" cy="50" rx="6" ry="9" fill="${helm}" opacity=".18"/><ellipse cx="69" cy="50" rx="6" ry="9" fill="${helm}" opacity=".18"/><path class="hr-visor" d="M41 37 L50 37 L42 47 L39 47 Q39 39 41 37 Z" fill="#fff" opacity=".35"/>` : ""}
-      </g></g></g>
-      ${sparks}${drone}
-      <text class="hr-lvltxt" x="60" y="2" text-anchor="middle" font-size="12" font-weight="800" fill="#d9a400" stroke="#fff" stroke-width=".6" paint-order="stroke" font-family="system-ui,sans-serif">LEVEL UP!</text>
-    </svg>`;
-  }
-  /* the big hero on the Hero page: tap it for a move (hop, wave, stretch, look around); left alone, it does one now and
-     then by itself. Not while it's busy (training, out on an expedition, celebrating) or when the device asks for less motion. */
-  const MOVES = { "hr-hop": 600, "hr-wave": 1850, "hr-stretch": 1750, "hr-look": 2450 };
-  function heroMove(svg, cls) {
-    if (!svg || /hr-(train|away|lvl)\b/.test(svg.getAttribute("class"))) return;
-    for (const k in MOVES) svg.classList.remove(k);
-    void svg.getBoundingClientRect(); svg.classList.add(cls);
-    setTimeout(() => svg.classList.remove(cls), MOVES[cls]);
-  }
-  if (typeof document !== "undefined" && document.addEventListener) {
-    const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.addEventListener("click", ev => {
-      const svg = ev.target && ev.target.closest && ev.target.closest(".hero-art svg.hr");
-      if (!svg) return;
-      const k = Object.keys(MOVES); heroMove(svg, Math.random() < .4 ? "hr-hop" : k[1 + Math.floor(Math.random() * 3)]);
-    });
-    setInterval(() => {
-      for (const svg of document.querySelectorAll("svg.hr.hr-lvl")) svg.classList.remove("hr-lvl");   // the celebration is over
-      if (document.hidden || calm()) return;
-      for (const svg of document.querySelectorAll(".hero-art svg.hr"))
-        if (Math.random() < .45) heroMove(svg, ["hr-look", "hr-look", "hr-wave", "hr-stretch", "hr-hop"][Math.floor(Math.random() * 5)]);
-    }, 7000);
-  }
+  /* the hero's picture is drawn in gameart.js (loaded after this file) */
 
 
   /* ---------- ladders and gear (GAME_PLAN.md 4a, 5) ----------
@@ -591,13 +471,17 @@
     let hp = hero, bhp = Math.round(hero * 1.3);
     const w = (GEAR.find(x => x.id === g.equip.weapon) || { title: "bare hands" }).title.toLowerCase();
     const lines = [`${boss.title} rises. (${boss.challenge}: passed for real.)`];
+    // the same numbers for the animated fight (gameart.js): hit points and each round's blows
+    lines.fight = { heroHp: hp, bossHp: bhp, rounds: [] };
     for (let round = 1; bhp > 0 && round < 12; round++) {
       const hit = Math.round(hero * (0.18 + r() * 0.22)), back = Math.round(hero * (0.05 + r() * 0.15));
       bhp = Math.max(0, bhp - hit);
-      lines.push(`Round ${round}: you strike with your ${w} for ${hit}.` + (bhp ? ` It hits back for ${Math.min(back, hp - 1)}.` : ""));
+      const took = bhp ? Math.min(back, hp - 1) : 0;
+      lines.push(`Round ${round}: you strike with your ${w} for ${hit}.` + (bhp ? ` It hits back for ${took}.` : ""));
+      lines.fight.rounds.push({ hit, back: took });
       hp = Math.max(1, hp - back);
     }
-    if (bhp > 0) lines.push("One last blow, and it falls.");
+    if (bhp > 0) { lines.push("One last blow, and it falls."); lines.fight.rounds.push({ hit: bhp, back: 0 }); }
     lines.push(`${boss.title} is defeated. +400 XP, +150 coins, and a trophy.`);
     return lines;
   }
@@ -608,6 +492,14 @@
     if (ai > boss.max_ai) why.push("more AI help than this boss allows");
     return { passed: !why.length && minutes > 0, why };
   }
-  root.Game = { dayKey, bossFight, bossCheck, scoutId: now => "exp:free:" + dayKey(now || new Date()), REGIONS, PLACES, canGo, chance, resolve, bestPlace, PATH_BONUS, compute, heroSvg, AGES, STATS, STAT_TITLE, STAT_FROM, STAT_OF, xpFor, levelOf, PASSIVE_CAP,
+  /* Today's welcome back after missed days (PC and phone): no catch-up pile, a small bonus for coming back */
+  function comebackHtml(g) {
+    const c = g && g.comeback; if (!c) return "";
+    const d = `${c.missed} day${c.missed === 1 ? "" : "s"}`;
+    return `<div class="card" id="tBack" style="border-left:4px solid var(--accent)"><h4>${c.earned ? "Welcome back" : "Good to see you"}</h4>
+      <p style="margin:4px 0 0">${c.earned ? `Back after ${d} away: +15 coins and 20 XP for coming back. One day at a time from here.`
+        : `You were away ${d}. That's fine: there's no catch-up pile. Study 15 minutes or do one review today and your hero gets a welcome-back bonus of 15 coins.`}</p></div>`;
+  }
+  root.Game = { comebackHtml, dayKey, bossFight, bossCheck, scoutId: now => "exp:free:" + dayKey(now || new Date()), REGIONS, PLACES, canGo, chance, resolve, bestPlace, PATH_BONUS, compute, AGES, STATS, STAT_TITLE, STAT_FROM, STAT_OF, xpFor, levelOf, PASSIVE_CAP,
     LADDERS, GEAR, SLOTS, canBuy, buyRow, ladderItems };
 })(typeof window !== "undefined" ? window : globalThis);

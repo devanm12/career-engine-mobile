@@ -10,7 +10,13 @@
     difficulty: ["easy", "medium", "hard"],
     project_states: ["planned", "in progress", "done", "can explain"],
     question_types: ["coding", "LLD", "system design", "AI system design", "behavioural", "concept", "AI debugging", "AI feature"],
-    roles: ["SDE", "AI", "both"], interview_kinds: ["real", "mock"], went: ["good", "unsure", "bad"]};
+    roles: ["SDE", "AI", "both"], interview_kinds: ["real", "mock"], went: ["good", "unsure", "bad"],
+    round_types: ["", "Online assessment", "Coding / DSA", "Low-level design", "System design", "AI system design", "Project deep dive", "Behavioural / HR", "Hiring manager", "Take-home", "Other"],
+    round_results: ["", "waiting", "passed", "failed", "withdrew"],
+    out_channels: ["LinkedIn", "Email", "Friend or colleague", "Alumni", "Recruiter", "Other"],
+    out_kinds: ["Referral request", "Recruiter note", "Cold message"],
+    out_status: ["sent", "followed up", "replied", "referred", "interview", "declined", "no reply"],
+    pitch_kinds: ["60-second intro", "2-minute intro", "Why this company"]};
   // [field, label, kind, choices or hint]
   const FORMS = {
     resource: [["title", "Title", "text"], ["url", "Link", "url"], ["kind", "Type", "choice", C.resource_kinds], ["status", "Status", "choice", C.resource_status],
@@ -31,10 +37,17 @@
       ["difficulty", "Difficulty", "choice", C.difficulty], ["company", "Company (where you saw it asked)", "text"], ["source", "Source", "text"],
       ["url", "Link", "url"], ["notes", "Notes", "long"]],
     interview: [["title", "Title (e.g. Acme, technical round)", "text"], ["kind", "Real or mock", "choice", C.interview_kinds], ["at", "Date", "date"],
-      ["company", "Company", "text"], ["round", "Round", "text", "e.g. Technical 1, HR, System design"], ["asked", "What they asked", "long"],
-      ["went", "How it went", "choice", C.went], ["topics", "Topics it touched (weak ones come back as reviews)", "topics"], ["notes", "Notes for next time", "long"]]};
+      ["company", "Company", "text"], ["round", "Round", "text", "e.g. Technical 1, HR, System design"], ["round_type", "Kind of round", "choice", C.round_types],
+      ["result", "Result (once you hear)", "choice", C.round_results], ["asked", "What they asked", "long"],
+      ["went", "How it went", "choice", C.went], ["topics", "Topics it touched (weak ones come back as reviews)", "topics"], ["notes", "Notes for next time", "long"]],
+    outreach: [["title", "Title (e.g. Priya at Acme, referral)", "text"], ["person", "Who", "text"], ["company", "Company", "text"],
+      ["channel", "How", "choice", C.out_channels], ["kind", "What you asked", "choice", C.out_kinds], ["sent", "Sent on", "date"],
+      ["status", "Where it stands", "choice", C.out_status], ["followed_up", "Followed up on", "date"], ["notes", "Notes", "long"]],
+    pitch: [["title", "Title", "text"], ["kind", "Kind", "choice", C.pitch_kinds], ["company", "Company (for 'why this company')", "text"],
+      ["text", "Your words", "long"]]};
   const DEFAULTS = { resource: { status: "to review", kind: "article", credibility: "unknown" }, project: { state: "planned" },
-    question: { type: "concept", role: "both", difficulty: "medium" }, story: {}, interview: { kind: "real", went: "unsure" } };
+    question: { type: "concept", role: "both", difficulty: "medium" }, story: {}, interview: { kind: "real", went: "unsure" },
+    outreach: { channel: "LinkedIn", kind: "Referral request", status: "sent" }, pitch: { kind: "60-second intro" } };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /* the form for one type; inputs carry data-f. topics: [{key, title, track}] */
@@ -116,5 +129,45 @@
       return Object.assign({}, q, { attempts: at.length, alone: at.filter(solvedAlone).length, last_result: at.length ? at[at.length - 1].result : null, last_reviewed: rev[q.id] || null });
     });
   }
-  root.Lib = { C, FORMS, form, read, storyGaps, explainMissing, bank, interviewQuestions, interviewWeak, solvedAlone };
+  /* a project's GitHub repo (prep/github.py has the PC's copy, with an optional token and a cache). The phone calls
+     GitHub from the browser: public repos only. Both give the same shape, drawn by repoHtml. */
+  const GH = { api: "https://api.github.com" };
+  function ghParse(url) {
+    const m = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?(?:[#?].*)?$/.exec(String(url || "").trim());
+    return m && m[2] !== "." && m[2] !== ".." ? `${m[1]}/${m[2]}` : null;
+  }
+  async function ghFetch(url) {
+    const name = ghParse(url);
+    if (!name) throw new Error("That isn't a GitHub repo link (github.com/owner/name).");
+    const get = async (p, okMissing) => {
+      const r = await fetch(GH.api + p, { headers: { Accept: "application/vnd.github+json" } });
+      if (r.status === 404 && okMissing) return null;
+      if (r.status === 404) throw new Error(`GitHub has no public repo ${name}.`);
+      if (r.status === 403 || r.status === 429) throw new Error("GitHub's hourly limit is used up; try again later.");
+      if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
+      return r.json();
+    };
+    const [meta, langs, commits, rd] = await Promise.all([get(`/repos/${name}`), get(`/repos/${name}/languages`),
+      get(`/repos/${name}/commits?per_page=5`), get(`/repos/${name}/readme`, true)]);
+    let readme = "";
+    if (rd && rd.content) { try { readme = new TextDecoder().decode(Uint8Array.from(atob(rd.content.replace(/\s/g, "")), c => c.charCodeAt(0))); } catch (e) { readme = ""; } }
+    const total = Object.values(langs).reduce((a, b) => a + b, 0) || 1;
+    return { repo: name, url: meta.html_url || `https://github.com/${name}`, description: (meta.description || "").slice(0, 300),
+      stars: meta.stargazers_count || 0, pushed_at: meta.pushed_at, private: !!meta.private,
+      languages: Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => [k, Math.round(100 * v / total)]),
+      commits: (Array.isArray(commits) ? commits : []).slice(0, 5).map(c => ({ sha: (c.sha || "").slice(0, 7),
+        message: ((c.commit || {}).message || "").split("\n")[0].slice(0, 160), at: ((c.commit || {}).author || {}).date, author: ((c.commit || {}).author || {}).name || "" })),
+      readme: readme.slice(0, 3000) };
+  }
+  function repoHtml(g, esc) {
+    const day = d => d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+    return `<div class="ghbox" style="border:1px solid var(--line,rgba(127,127,127,.3));border-radius:10px;padding:10px 12px;margin:8px 0">
+      <div><a href="${esc(g.url)}" target="_blank" rel="noopener"><b>${esc(g.repo)}</b></a>${g.private ? " · private" : ""} · ★ ${g.stars}${g.pushed_at ? ` · last push ${esc(day(g.pushed_at))}` : ""}</div>
+      ${g.description ? `<p style="margin:4px 0">${esc(g.description)}</p>` : ""}
+      ${g.languages.length ? `<p class="meta" style="margin:4px 0">Languages: ${g.languages.map(([k, v]) => `${esc(k)} ${v}%`).join(", ")}</p>` : ""}
+      ${g.commits.length ? `<div class="meta" style="margin:6px 0 2px">Recent commits</div><ul style="margin:0;padding-left:18px;font-size:13px">${g.commits.map(c =>
+        `<li><code>${esc(c.sha)}</code> ${esc(c.message)} <span class="meta">· ${esc(day(c.at))}${c.author ? " · " + esc(c.author) : ""}</span></li>`).join("")}</ul>` : `<p class="meta">No commits yet.</p>`}
+      ${g.readme ? `<details style="margin-top:6px"><summary class="meta">README (start)</summary><pre style="white-space:pre-wrap;font-size:12.5px;max-height:260px;overflow:auto;margin:6px 0 0">${esc(g.readme)}</pre></details>` : `<p class="meta">No README yet: one is the first thing a reviewer opens.</p>`}</div>`;
+  }
+  root.Lib = { C, FORMS, form, read, storyGaps, explainMissing, bank, interviewQuestions, interviewWeak, solvedAlone, GH, ghParse, ghFetch, repoHtml };
 })(typeof window !== "undefined" ? window : globalThis);
