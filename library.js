@@ -12,17 +12,13 @@
     question_types: ["coding", "LLD", "system design", "AI system design", "behavioural", "concept", "AI debugging", "AI feature"],
     roles: ["SDE", "AI", "both"], interview_kinds: ["real", "mock"], went: ["good", "unsure", "bad"],
     round_types: ["", "Online assessment", "Coding / DSA", "Low-level design", "System design", "AI system design", "Project deep dive", "Behavioural / HR", "Hiring manager", "Take-home", "Other"],
-    round_results: ["", "waiting", "passed", "failed", "withdrew"],
-    out_channels: ["LinkedIn", "Email", "Friend or colleague", "Alumni", "Recruiter", "Other"],
-    out_kinds: ["Referral request", "Recruiter note", "Cold message"],
-    out_status: ["sent", "followed up", "replied", "referred", "interview", "declined", "no reply"],
-    pitch_kinds: ["60-second intro", "2-minute intro", "Why this company"]};
+    round_results: ["", "waiting", "passed", "failed", "withdrew"]};
   // [field, label, kind, choices or hint]
   const FORMS = {
     resource: [["title", "Title", "text"], ["url", "Link", "url"], ["kind", "Type", "choice", C.resource_kinds], ["status", "Status", "choice", C.resource_status],
       ["topic", "Topic", "topic"], ["author", "Author or publisher", "text"], ["minutes", "Minutes (about)", "number"], ["difficulty", "Difficulty", "choice", C.difficulty],
       ["published", "Published or updated", "text", "e.g. 2025"], ["credibility", "Source", "choice", C.credibility],
-      ["why", "Why it's worth it", "long"], ["takeaways", "Key takeaways (yours)", "long"], ["notes", "Notes", "long"], ["replaced_by", "Replaced by (if outdated)", "text"]],
+      ["why", "Why it's worth it", "long"], ["takeaways", "Key takeaways (yours)", "long"], ["replaced_by", "Replaced by (if outdated)", "text"]],
     story: [["title", "Story title", "text"], ["context", "Role or project", "text"], ["situation", "Situation", "long"], ["task", "Task", "long"],
       ["actions", "Actions you took", "long"], ["result", "Result", "long"], ["metrics", "Numbers or evidence (only real ones)", "long"],
       ["skills", "Skills it shows (comma separated)", "list"], ["principles", "Principles (e.g. ownership, bias for action)", "list"],
@@ -39,15 +35,9 @@
     interview: [["title", "Title (e.g. Acme, technical round)", "text"], ["kind", "Real or mock", "choice", C.interview_kinds], ["at", "Date", "date"],
       ["company", "Company", "text"], ["round", "Round", "text", "e.g. Technical 1, HR, System design"], ["round_type", "Kind of round", "choice", C.round_types],
       ["result", "Result (once you hear)", "choice", C.round_results], ["asked", "What they asked", "long"],
-      ["went", "How it went", "choice", C.went], ["topics", "Topics it touched (weak ones come back as reviews)", "topics"], ["notes", "Notes for next time", "long"]],
-    outreach: [["title", "Title (e.g. Priya at Acme, referral)", "text"], ["person", "Who", "text"], ["company", "Company", "text"],
-      ["channel", "How", "choice", C.out_channels], ["kind", "What you asked", "choice", C.out_kinds], ["sent", "Sent on", "date"],
-      ["status", "Where it stands", "choice", C.out_status], ["followed_up", "Followed up on", "date"], ["notes", "Notes", "long"]],
-    pitch: [["title", "Title", "text"], ["kind", "Kind", "choice", C.pitch_kinds], ["company", "Company (for 'why this company')", "text"],
-      ["text", "Your words", "long"]]};
+      ["went", "How it went", "choice", C.went], ["topics", "Topics it touched (weak ones come back as reviews)", "topics"], ["notes", "Notes for next time", "long"]]};
   const DEFAULTS = { resource: { status: "to review", kind: "article", credibility: "unknown" }, project: { state: "planned" },
-    question: { type: "concept", role: "both", difficulty: "medium" }, story: {}, interview: { kind: "real", went: "unsure" },
-    outreach: { channel: "LinkedIn", kind: "Referral request", status: "sent" }, pitch: { kind: "60-second intro" } };
+    question: { type: "concept", role: "both", difficulty: "medium" }, story: {}, interview: { kind: "real", went: "unsure" } };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /* the form for one type; inputs carry data-f. topics: [{key, title, track}] */
@@ -169,5 +159,12 @@
         `<li><code>${esc(c.sha)}</code> ${esc(c.message)} <span class="meta">· ${esc(day(c.at))}${c.author ? " · " + esc(c.author) : ""}</span></li>`).join("")}</ul>` : `<p class="meta">No commits yet.</p>`}
       ${g.readme ? `<details style="margin-top:6px"><summary class="meta">README (start)</summary><pre style="white-space:pre-wrap;font-size:12.5px;max-height:260px;overflow:auto;margin:6px 0 0">${esc(g.readme)}</pre></details>` : `<p class="meta">No README yet: one is the first thing a reviewer opens.</p>`}</div>`;
   }
-  root.Lib = { C, FORMS, form, read, storyGaps, explainMissing, bank, interviewQuestions, interviewWeak, solvedAlone, GH, ghParse, ghFetch, repoHtml };
+  // "Tell me about yourself" as a story: present, past, future in the STAR fields; the [brackets] are yours to write
+  const INTRO = { title: "Tell me about yourself", context: "Your introduction (about 60 seconds spoken, 110 to 170 words)",
+    situation: "Present: I'm a [role] who [what you build or do, in one line].",
+    task: "What I'm looking for: [the kind of role and team you want next].",
+    actions: "Past: [how you got here, and one thing you built or fixed that you're proud of].",
+    result: "[One result with a real number, if you have one.] Next: [why this role fits what you want to do].",
+    follow_ups: "Why are you leaving your current role?\nWhat are you proudest of?" };
+  root.Lib = { C, FORMS, DEFAULTS, INTRO, form, read, storyGaps, explainMissing, bank, interviewQuestions, interviewWeak, solvedAlone, GH, ghParse, ghFetch, repoHtml };
 })(typeof window !== "undefined" ? window : globalThis);

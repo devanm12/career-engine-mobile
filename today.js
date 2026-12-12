@@ -195,14 +195,7 @@
   /* search across study content (prep/search.py builds the index; the PC and the phone both match with this).
      Every word must appear in the entry, or in its topic's title. Results are grouped by topic: topics with the best
      hit first (a match in the entry's own text beats one that needs the topic title; topics and items beat questions). */
-  const SEARCH_KIND = { topic: 0, item: 1, note: 1.5, guide: 2, q: 3, quiz: 3, pool: 4 };
-  /* the shipped index plus your own notes on items ({item id: text}), each under its item's topic */
-  function withNotes(index, notes) {
-    if (!index || !index.e) return index;
-    const where = index._items || (index._items = Object.fromEntries(index.e.filter(e => e[0] === "item").map(e => [e[2], e[1]])));
-    const add = Object.entries(notes || {}).filter(([i, t]) => where[i] && String(t || "").trim()).map(([i, t]) => ["note", where[i], i, String(t).trim()]);
-    return add.length ? Object.assign({}, index, { e: index.e.concat(add) }) : index;
-  }
+  const SEARCH_KIND = { topic: 0, item: 1, guide: 2, q: 3, quiz: 3, pool: 4 };
   const sNorm = s => String(s || "").toLowerCase().replace(/\s+/g, " ");
   function searchStudy(index, query, opts) {
     opts = opts || {};
@@ -495,45 +488,7 @@
       ${sec("Reviews you missed lately", ul(b.missed.map(m => `<li>${esc(m.title)}</li>`)))}
       ${sec(`What you were asked at ${esc(b.company)} before`, ul(b.asked.map(a => `<li>${esc(a)}</li>`)))}
       ${sec("Also for this company", ul(b.company_topics.map(t => `<li>${esc(t.title)}</li>`)))}
-      ${(b.pitch || []).map(p => `<details style="margin:8px 0 0"><summary class="meta" style="font-weight:600">${esc(p.kind === "Why this company" ? "Why " + (p.company || b.company) : "Your " + p.kind)}</summary><p style="white-space:pre-wrap;margin:4px 0 0">${esc(p.text || "")}</p></details>`).join("")}
       ${b.more ? `<p class="meta" style="margin:8px 0 0">And ${b.more} more interview${b.more === 1 ? "" : "s"} in the next two weeks.</p>` : ""}</div>`;
-  }
-
-  /* outreach: referral requests, recruiter notes and cold messages you send yourself (nothing is ever sent by the app).
-     One follow-up after a few days, then the request is left alone; stats by channel. Shared by the PC and the phone. */
-  const OUT_FOLLOW_DAYS = 4, OUT_QUIET_DAYS = 14;
-  const OUT_TEMPLATES = {
-    referral: "Hi {name}, hope you're doing well. I'm applying for the {role} role at {company} ({link}). [One line on what you've built that fits the role.] Would you be open to referring me? I can send my resume and a short note for the form. Thanks either way!",
-    recruiter: "Hi {name}, I'm interested in the {role} role at {company} ({link}). [Two lines: your experience and one result with a number, if you have one.] Could we talk about whether it's a fit? My resume is attached.",
-    followup: "Hi {name}, just following up on my message from {sent} about the {role} role at {company}. Completely understand if now isn't a good time. Thanks!"};
-  const OUT_REPLIED = ["replied", "referred", "interview", "declined"];
-  const dayN = d => Math.floor(Date.parse(String(d).slice(0, 10) + "T00:00:00Z") / 864e5);
-  function outreachState(r, today) {                       // what an outreach row needs now
-    if (OUT_REPLIED.indexOf(r.status) >= 0 || r.status === "no reply") return r.status;
-    if (!r.sent) return r.status || "sent";
-    const age = dayN(today) - dayN(r.sent);
-    if (r.followed_up || r.status === "followed up") return age >= OUT_QUIET_DAYS ? "no reply" : "followed up";
-    return age >= OUT_QUIET_DAYS ? "no reply" : age >= OUT_FOLLOW_DAYS ? "follow up" : "sent";
-  }
-  function outreachDue(rows, today) { return rows.filter(r => outreachState(r, today) === "follow up"); }
-  function outreachStats(rows, today) {
-    const by = {};
-    for (const r of rows) { const ch = r.channel || "Other", b = by[ch] || (by[ch] = { channel: ch, sent: 0, replied: 0, referred: 0, interviews: 0 });
-      b.sent++; const st = outreachState(r, today);
-      if (OUT_REPLIED.indexOf(st) >= 0) b.replied++; if (st === "referred" || st === "interview") b.referred++; if (st === "interview") b.interviews++; }
-    return Object.values(by).sort((a, b) => b.sent - a.sent).map(b => Object.assign(b, { rate: b.sent ? Math.round(100 * b.replied / b.sent) : 0 }));
-  }
-  function fillTemplate(t, v) {                           // fills what's known; anything else stays for you to write
-    return String(t || "").replace(/\{(name|company|role|link|sent)\}/g, (m, k) => {
-      const x = k === "name" ? String(v.person || "").trim().split(/\s+/)[0] : v[k];
-      return x ? String(x) : m; });
-  }
-  function outreachStatsHtml(st, esc) {
-    if (!st.length) return `<p class="meta">Log the messages you send and this shows which channels get replies.</p>`;
-    const th = (h, i) => `<th scope="col" style="text-align:${i ? "right" : "left"};padding:5px 8px;border-bottom:2px solid var(--line,rgba(127,127,127,.3))">${h}</th>`;
-    const td = (v, i) => `<td style="text-align:${i ? "right" : "left"};padding:5px 8px;border-bottom:1px solid var(--line,rgba(127,127,127,.2))">${v}</td>`;
-    return `<div style="overflow-x:auto;position:relative"><table style="border-collapse:collapse;width:100%;font-size:13px"><thead><tr>${["Channel", "Sent", "Replies", "Referred", "Interviews", "Reply rate"].map(th).join("")}</tr></thead>
-      <tbody>${st.map(b => `<tr>${[esc(b.channel), b.sent, b.replied, b.referred, b.interviews, b.rate + "%"].map(td).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
 
   /* when you study best, and your strong and weak topics (PC and phone). Every answer counts once: a review (or each
@@ -601,34 +556,6 @@
       <p class="meta" style="font-size:12px;margin:8px 0 0">Recent answers count more (half as much after 30 days).</p></div>`;
   }
 
-  /* "Tell me about yourself" and "Why this company?": a scaffold to fill in your own words, and a check of the
-     length when spoken (about 150 words a minute) and the parts interviewers listen for. Shared by the PC and phone. */
-  const PITCH = {
-    "60-second intro": { words: [110, 170], scaffold: "Present: I'm a [role] who [what you build or do, in one line].\nPast: [one result you're proud of, with a number] at [where], and [one more highlight from a project or story].\nFuture: I'm looking for [the kind of role and team], which is why this one fits." },
-    "2-minute intro": { words: [230, 330], scaffold: "Present: I'm a [role] working on [area]. Day to day I [what you do].\nPast: I started [how you got into it]. At [where] I [a result with a number]. In [project] I [what you built and the hard part].\nWhat I'm good at: [two strengths, each with a quick example].\nFuture: next I want [the kind of work], so [why this role and team]." },
-    "Why this company": { words: [60, 130], scaffold: "Why them: [something specific they build or a problem they solve, from the posting or their site].\nWhy me: I've [related thing you've done], so I can [how you'd help].\nWhy now: [what you want to learn or grow into there]." }};
-  function pitchCheck(text, kind) {
-    const k = PITCH[kind] || PITCH["60-second intro"], t = String(text || "").trim();
-    const words = t ? t.split(/\s+/).length : 0, seconds = Math.round(words / 150 * 60), notes = [];
-    if (/\[[^\]]+\]/.test(t)) notes.push("Some [brackets] are still to fill in.");
-    if (words && words < k.words[0]) notes.push(`A bit short: aim for ${k.words[0]}–${k.words[1]} words.`);
-    if (words > k.words[1]) notes.push(`Too long to say comfortably: cut to ${k.words[1]} words or fewer.`);
-    if (words && !/\d/.test(t)) notes.push("Add one result with a number (users, speed, money, time saved).");
-    if (kind === "Why this company") { if (words && !/\b(you|your|they|their|team|product|company)\b/i.test(t)) notes.push("Say something specific about them, not only about you."); }
-    else if (words && !/\b(look(ing)? for|next|want|hope|excited|role)\b/i.test(t)) notes.push("End with what you want next and why this role.");
-    return { words, seconds, target: k.words, notes, ok: !!words && !notes.length };
-  }
-  function pitchFor(rows, company) {             // for an interview card: your latest intro and the note for that company
-    const by = (k, f) => (rows || []).filter(r => r.type === "pitch" && r.kind === k && (r.text || "").trim() && (!f || f(r)))
-      .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0];
-    const c = String(company || "").trim().toLowerCase();
-    return [by("60-second intro") || by("2-minute intro"), c && by("Why this company", r => String(r.company || "").trim().toLowerCase() === c)].filter(Boolean);
-  }
-  function pitchCheckHtml(c, esc) {
-    if (!c.words) return `<p class="meta" style="margin:4px 0 0">Aim for ${c.target[0]}–${c.target[1]} words (about ${Math.round(c.target[0] / 150 * 60)}–${Math.round(c.target[1] / 150 * 60)} seconds spoken).</p>`;
-    return `<p class="meta" style="margin:4px 0 0">${c.words} words · about ${c.seconds} seconds spoken${c.ok ? " · reads well" : ""}</p>${c.notes.length ? `<ul class="meta" style="margin:2px 0 0;padding-left:18px">${c.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
-  }
-
   /* prep vs interview results: each kind of round is matched to a readiness area; where your real results and the
      readiness level disagree, it says so and offers to add that area's weakest topics to your plan (only on Accept). */
   const ROUND_AREA = { "Online assessment": ["sde", "dsa"], "Coding / DSA": ["sde", "dsa"], "Low-level design": ["sde", "backend"],
@@ -660,5 +587,5 @@
       <div class="actions" style="margin-top:6px">${x.verdict === "over" && x.gaps.length ? `<button class="primary" data-calok="${esc(x.id)}">Accept</button>` : `<button data-calok="${esc(x.id)}">Got it</button>`}<button class="ghost" data-calno="${esc(x.id)}">Dismiss</button></div></div>`).join("")}</div>`;
   }
 
-  root.Today = { ROUND_AREA, prepVsResults, prepVsResultsHtml, PITCH, pitchCheck, pitchFor, pitchCheckHtml, studyInsights, insightsHtml, withNotes, OUT_TEMPLATES, OUT_FOLLOW_DAYS, outreachState, outreachDue, outreachStats, outreachStatsHtml, fillTemplate, interviewPrepHtml, ROUND_TYPES, ROUND_RESULTS, roundType, roundStats, roundStatsHtml, offersHtml, monthReportHtml, rank, week, effort, dayMinutes, CAP, fsrsNext, schedule, gapDays, INTERVALS, PASSED, reviewAfter, isDue, mix, dueList, poolPick, dailyPick, poolHistory, searchStudy, searchSnippet, reviewQuestion, reviewTest, QUIZ_SIZE, normAnswer, titaOk, quizOutcome, optionOrder, pointsOutcome, TRY_FIRST, isHelpLink };
+  root.Today = { ROUND_AREA, prepVsResults, prepVsResultsHtml, studyInsights, insightsHtml, interviewPrepHtml, ROUND_TYPES, ROUND_RESULTS, roundType, roundStats, roundStatsHtml, offersHtml, monthReportHtml, rank, week, effort, dayMinutes, CAP, fsrsNext, schedule, gapDays, INTERVALS, PASSED, reviewAfter, isDue, mix, dueList, poolPick, dailyPick, poolHistory, searchStudy, searchSnippet, reviewQuestion, reviewTest, QUIZ_SIZE, normAnswer, titaOk, quizOutcome, optionOrder, pointsOutcome, TRY_FIRST, isHelpLink };
 })(typeof window !== "undefined" ? window : globalThis);
