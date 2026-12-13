@@ -19,12 +19,12 @@ function heroCardP(){if(!gameOn())return "";const g=gameState();if(!g)return "";
     <div style="text-align:right"><div class="coin">${COIN()} ${g.coins}</div><div class="meta" style="font-size:12.5px">🔥 ${g.streak.daily} · ${g.streak.weekly} wk</div></div></div>${Game.comebackHtml(g)}`}
 /* game pictures: an icon in the text colour; a tile (gt) with a state: gold, off, boss; the coin */
 /* what the hero is doing right now: training while you study, or out on the expedition you picked */
-/* company logos: the 48 px copies your PC sends with the sync (the app itself holds none and asks no one), else a
+/* company logos: the 96 px copies your PC sends with the sync (the app itself holds none and asks no one), else a
    tile with the initial in a colour fixed per company (the same as on the PC) */
 const coHue=n=>{let h=0;for(const ch of n||"")h=(h*31+ch.charCodeAt(0))>>>0;return h%360};
-function clogo(name,size){const s=size||18,src=(((D&&D.meta)||{}).logos||{})[name];
-  return src&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src)?`<img class="clogo" src="${src}" alt="" width="${s}" height="${s}">`
-    :`<span class="clogo tile" aria-hidden="true" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.55)}px;background:hsl(${coHue(name)} 45% 40%)" data-i="${esc(((name||"?").trim()[0]||"?").toUpperCase())}"></span>`}
+function clogo(name,size,big){const s=size||18,src=(((D&&D.meta)||{}).logos||{})[name],k=big?"clogo big":"clogo";
+  return src&&/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(src)?`<img class="${k}" src="${src}" alt="" width="${s}" height="${s}">`
+    :`<span class="${k} tile" aria-hidden="true" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.55)}px;background:hsl(${coHue(name)} 45% 40%)" data-i="${esc(((name||"?").trim()[0]||"?").toUpperCase())}"></span>`}
 function heroMood(g){const P=prepData(),o=P&&openSessionP(P);return o?(g.destination?"away":"train"):Game.dayMood(g)}
 function GI(k,c){return window.SkillIcons&&SkillIcons.gi?SkillIcons.gi(k,c):""}
 function GT(k,c){const s=GI(k);return s?`<span class="gt ${c||""}">${s}</span>`:""}

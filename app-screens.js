@@ -86,11 +86,12 @@ function jobsResHtml(){const c=counts(),gs=filtered(),shown=gs.slice(0,250);
     :`<div class="empty"><b>No jobs here</b>${D.loadedAt?"Try another filter.":"Pull the list with the refresh button."}</div>`}`}
 function jobCard(g){const j=g[0],due=j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status);
   return `<li class="job" data-id="${j.id}"><div class="act"><span class="l">Skip</span><span class="r">Save</span></div>
-    <div class="face" role="button" tabindex="0" aria-label="${esc(j.title)} at ${esc(j.company)}"><div class="score ${band(j.score)}">${j.score}</div>
-    <div><div class="t">${esc(j.title)}</div><div class="s">${clogo(j.company,16)}${esc(j.company)} · ${esc(CITY[j.city]||j.city||"City not stated")}${modeText(j)?" · "+esc(modeText(j)):""}</div>
+    <div class="face" role="button" tabindex="0" aria-label="${esc(j.title)} at ${esc(j.company)}">${clogo(j.company,44,true)}
+    <div><div class="t">${esc(j.title)}</div><div class="s">${esc(j.company)} · ${esc(CITY[j.city]||j.city||"City not stated")}${modeText(j)?" · "+esc(modeText(j)):""}</div>
     <div class="tags">${j.status!=="New"?`<span class="tag ${j.status==="Skipped"||j.status==="Rejected"?"bad":j.status==="Offer"?"ok":"info"}">${esc(j.status)}</span>`:""}
       ${j.salary_flag==="listed"&&j.salary_text?`<span class="tag ok">${esc(j.salary_text)}</span>`:""}${due?`<span class="tag warn">Follow up ${esc(fmtDate(j.follow_up))}</span>`:""}
-      ${g.length>1?`<span class="tag">+${g.length-1} similar</span>`:""}${j.closed_at?`<span class="tag bad">No longer listed</span>`:""}</div></div></div></li>`}
+      ${g.length>1?`<span class="tag">+${g.length-1} similar</span>`:""}${j.closed_at?`<span class="tag bad">No longer listed</span>`:""}</div></div>
+    <div class="score pill ${band(j.score)}" role="img" aria-label="Match score ${j.score} of ${scoreMax()}">${j.score}</div></div></li>`}
 function setStatus(j,status){const prev=j.status;edit("job",j.id,"status",status);
   toast(`${j.title.slice(0,32)}: ${status}`,"Undo",()=>edit("job",j.id,"status",prev))}
 /* salary searches for comparable roles (same as the PC dashboard): the title without levels, team names or ids */
