@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Eonova">
+<meta name="description" content="Your Eonova list on your phone">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Eonova">
+<title>Eonova</title>
+<!-- Eonova phone app (docs/MOBILE_PLAN.md). Holds no keys or personal data: on first launch it asks for your Supabase
+     project URL and publishable key, then your login, and keeps them on this phone. Every read and write is checked by
+     Supabase against your login. Edits go straight into the main copy through edit_job / edit_study (newer edit per field wins). -->
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="crypt.js"></script>
+<script src="today.js"></script>
+<script src="figures.js"></script>
+<script src="game.js"></script>
+<script src="gameart.js"></script>
+<script src="library.js"></script>
+<script src="progress.js"></script>
+<script src="reminders.js"></script>
+<script src="jobsearch.js"></script>
+<script src="skillicons.js"></script>
+<script src="skilltree.js"></script>
+<script src="app-core.js"></script>
+<script src="app-screens.js"></script>
+<script src="app-today.js"></script>
+<script src="app-game.js"></script>
+<script src="app-prep.js"></script>
+<script src="app-extra.js"></script>
+</body>
+</html>
