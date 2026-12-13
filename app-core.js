@@ -80,7 +80,7 @@ async function load(){
        prep:Object.fromEntries(PREP_T.map((t,i)=>[t,Object.fromEntries(prep[i].map(r=>[r.id,r]))])),role,shared};
     await unseal(D);LS.set("data",D);keepData();if(!D.locked)flush().catch(()=>{});
   }catch(e){if(e instanceof AuthError){signOutLocal();return}loadError=navigator.onLine?e.message:"Offline: showing what was last loaded."}
-  finally{loading=false;render()}}
+  finally{loading=false;render();if(D.loadedAt&&!isMember())rfLoad().catch(()=>{})}}
 /* encryption (phone/crypt.js): open what the PC sealed; seal what this phone sends. Without the passphrase, sealed
    rows stay out of view and edits to them wait in the queue (never sent readable). */
 const encKey=()=>Crypt.on((D.meta||{}).crypto)?(D.locked?null:LS.get("enckey",null)):"";

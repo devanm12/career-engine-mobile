@@ -91,7 +91,7 @@ function bindLock(){if(!$("lockGo"))return;
       LS.set("enckey",k);toast("Unlocked.");load()}catch(e){toast(e.message);b.disabled=false;b.textContent="Unlock"}};
   $("lockGo").onclick=go;$("lockP").onkeydown=e=>{if(e.key==="Enter")go()}}
 function bindMain(){bindLock();
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;LS.set("tab",tab);openJob=openTrack=openPrep=null;render();scrollTo(0,0)});
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;openJob=openTrack=openPrep=null;render();scrollTo(0,0)});
   if(tab==="today"&&!openPrep)bindToday();
   if(tab==="hero"&&gameOn())bindHero();
   $("refresh").onclick=()=>load();
@@ -99,7 +99,7 @@ function bindMain(){bindLock();
       qTimer=setTimeout(()=>{const r=$("jobsRes");if(!r)return;r.innerHTML=jobsResHtml();bindJobsList();bindJobSearch()},140)};
     bindJobsList()}
   if(tab==="study"){document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{studyView=b.dataset.sv;libEdit=null;sQ="";LS.set("sview",studyView);render()});bindLib();bindNews();bindSearch();
-    if($("goTree"))$("goTree").onclick=()=>{heroView="training";LS.set("heroview",heroView);tab="hero";LS.set("tab",tab);openTrack=null;render();scrollTo(0,0)};
+    if($("goTree"))$("goTree").onclick=()=>{heroView="training";LS.set("heroview",heroView);tab="hero";openTrack=null;render();scrollTo(0,0)};
     document.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{openTrack=b.dataset.track;history.pushState({s:1},"");render()});
     document.querySelectorAll("[data-comp]").forEach(b=>b.onclick=()=>{pf={q:"",pattern:"",list:"c:"+b.dataset.comp,open:false};studyView="problems";render();scrollTo(0,0)});
     document.querySelectorAll("[data-prob]").forEach(c=>c.onchange=()=>edit("study","lc:"+c.dataset.prob,"status",c.checked?"done":"not started"));
@@ -137,12 +137,20 @@ function bindTrackSheet(){$("close").onclick=closeSheet;
   document.querySelectorAll("[data-item]").forEach(s=>s.onchange=()=>edit("study",s.dataset.item,"status",s.value));}
 /* pull down to refresh: from the top of a screen, pulling down past the mark runs the same sync as the refresh button
    (the page's overscroll-behavior turns off the browser's own reload on purpose, so this is the app's own gesture).
+   The pulled spinner looks like the refresh button and stays under your finger while you hold; let go past the mark
+   and it's thrown into the refresh button at the top right, the sync starting as it lands, so there's one spinner.
    Not inside a sheet, not on a swipeable job card, not while a sync runs; sideways swipes don't count. */
-(function(){const PULL=70,MAX=110;let y0=null,x0=0,dy=0,dir=null;
+(function(){const PULL=70,MAX=110,FLY=380;let y0=null,x0=0,dy=0,dir=null,flying=false;
   const ind=()=>{let el=$("ptr");if(!el){el=document.createElement("div");el.id="ptr";el.setAttribute("aria-hidden","true");el.innerHTML=ICON.sync;document.body.appendChild(el)}return el};
-  const show=d=>{const el=ind(),k=Math.min(d,MAX);el.classList.remove("back","spin");el.classList.toggle("ready",d>=PULL);
+  const show=d=>{if(flying)return;const el=ind(),k=Math.min(d,MAX);el.classList.remove("back","spin","fly");el.classList.toggle("ready",d>=PULL);
     el.style.transform=`translateY(${k-48}px)`;el.style.opacity=String(Math.min(1,d/PULL));el.firstElementChild.style.transform=`rotate(${Math.round(d*3)}deg)`};
-  const hide=()=>{const el=$("ptr");if(!el)return;el.classList.add("back");el.classList.remove("ready","spin");el.style.transform="translateY(-48px)";el.style.opacity="0"};
+  const hide=()=>{const el=$("ptr");if(!el||flying)return;el.classList.add("back");el.classList.remove("ready","spin","fly");el.style.transform="translateY(-48px)";el.style.opacity="0"};
+  const merge=()=>{const el=ind(),btn=$("refresh"),still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+    if(!btn||still){Promise.resolve(load());el.classList.remove("ready");el.style.opacity="0";return}
+    const a=el.getBoundingClientRect(),b=btn.getBoundingClientRect(),t0=Math.min(dy,MAX)-48;flying=true;
+    el.classList.remove("back","ready");el.classList.add("fly","spin");
+    el.style.transform=`translate(${Math.round(b.left+b.width/2-(a.left+a.width/2))}px,${Math.round(t0+b.top+b.height/2-(a.top+a.height/2))}px)`;
+    setTimeout(()=>{el.classList.remove("fly","spin");el.style.opacity="0";el.style.transform="translateY(-48px)";flying=false;Promise.resolve(load())},FLY)};
   document.addEventListener("touchstart",e=>{y0=null;
     if(loading||window.scrollY>0||e.touches.length>1||e.target.closest(".sheet,.face,dialog,input,textarea,select"))return;
     y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0;dir=null},{passive:true});
@@ -151,8 +159,7 @@ function bindTrackSheet(){$("close").onclick=closeSheet;
     if(dir!=="down"||window.scrollY>0){if(dy)hide();y0=null;return}
     dy=my*.55;show(dy)},{passive:true});
   const end=()=>{if(y0===null)return;y0=null;if(dir!=="down")return;
-    if(dy>=PULL&&!loading){const el=ind();el.classList.add("back","spin");el.classList.remove("ready");el.style.transform="translateY(14px)";el.style.opacity="1";
-      Promise.resolve(load()).finally(hide)}else hide();dy=0};
+    if(dy>=PULL&&!loading&&!flying)merge();else hide();dy=0};
   document.addEventListener("touchend",end,{passive:true});document.addEventListener("touchcancel",()=>{y0=null;dy=0;hide()},{passive:true})})();
 
 /* swipe: right = Saved, left = Skipped; a short tap opens the details */
@@ -175,3 +182,37 @@ if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceW
 render();if(cfg&&session)load();
 
 if(window.SkillIcons&&SkillIcons.watch)SkillIcons.watch(document.body);   // work-screen icons on headings, tabs and empty messages
+
+/* fetching jobs from the phone (admins): the fetch itself runs on your PC, which has Eonova's fetchers. The phone asks
+   through Supabase (request_fetch), your PC picks the ask up within about half a minute and reports its progress,
+   shown here like the PC page's bar. When it's done the new jobs are already synced, so the list reloads. */
+let RF=null,rfTimer=null,rfPrev="idle";
+const rfAge=t=>t?(Date.now()-Date.parse(t))/1000:1e9;
+const rfN=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
+function rfState(){const r=RF;if(!r)return "idle";
+  if(r.running)return "running";
+  if(r.requested_at&&r.requested_at!==r.handled_at)return rfAge(r.requested_at)>90?"waiting":"asked";
+  if(r.finished_at&&rfAge(r.finished_at)<600)return "done";
+  return "idle"}
+function rfHtml(){if(isMember())return "";const s=rfState(),r=RF||{},busy=["running","asked","waiting"].includes(s);let body="";
+  if(s==="running"){const m=/^(\d+)\/(\d+)\s*(.*)$/.exec(r.progress||"");
+    body=`<div class="meta" role="status">${m?`Checking ${esc(m[3])} (${m[1]} of ${m[2]})`:r.progress==="tech news"?"Getting tech news…":"Your PC is starting the fetch…"}</div>
+      <div class="pbar" role="progressbar" aria-label="Fetch progress"${m?` aria-valuemin="0" aria-valuemax="${m[2]}" aria-valuenow="${m[1]}"`:""}><i style="width:${m?Math.max(4,Math.round(m[1]/m[2]*100)):4}%"></i></div>`}
+  else if(s==="asked")body=`<div class="meta" role="status">Asked your PC. It starts within about 30 seconds.</div>`;
+  else if(s==="waiting")body=`<div class="meta" role="status">Waiting for your PC: Eonova needs to be running on it. The fetch starts as soon as it is.</div>`;
+  else if(s==="done"){const x=r.result||{},at=new Date(r.finished_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+    body=`<div class="meta" role="status">${x.error?`Fetch failed: ${esc(x.error)}`:`Done ${at}: ${rfN(x.new_jobs||0,"new job")} from ${x.seen||0} checked${x.errors?`, ${rfN(x.errors,"company")} had errors`.replace("companys","companies"):""}`}</div>`}
+  return `<button class="btn sm" id="rfGo"${busy?" disabled":""}>${busy?"Fetching…":"Fetch new jobs"}</button>${body}`}
+function rfPaint(){const el=$("rfetch");if(el)el.innerHTML=rfHtml()}
+async function rfLoad(){clearTimeout(rfTimer);rfTimer=null;if(isMember()||!navigator.onLine)return;
+  try{RF=((await rest("remote_fetch?select=*"))||[])[0]||null}catch(e){if(e instanceof AuthError)throw e;return}   // no table yet (older setup SQL): no button state
+  const s=rfState();rfPaint();
+  if(s==="done"&&["running","asked","waiting"].includes(rfPrev)){rfPrev=s;load();return}   // the new jobs are synced: show them
+  rfPrev=s;
+  if(["running","asked","waiting"].includes(s))rfTimer=setTimeout(()=>{if(!document.hidden)rfLoad().catch(()=>{});else rfTimer=null},3000)}
+document.addEventListener("click",async e=>{if(!e.target.closest("#rfGo"))return;
+  if(!navigator.onLine){toast("You're offline: the fetch can be asked for once you're back online.");return}
+  try{const at=await rest("rpc/request_fetch",{method:"POST",body:{}});RF={...(RF||{}),requested_at:at,running:false};rfPrev="asked";rfPaint();
+    rfTimer=setTimeout(()=>rfLoad().catch(()=>{}),3000)}
+  catch(err){toast("Couldn't ask your PC: "+err.message)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!rfTimer&&["running","asked","waiting"].includes(rfState()))rfLoad().catch(()=>{})});

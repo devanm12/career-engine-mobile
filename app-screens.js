@@ -1,7 +1,7 @@
 /* Eonova phone app: the screens: Jobs, Study, More and their drawers. Loaded in order by index.html; the files share one global scope. */
 "use strict";
 /* ---------- screens ---------- */
-let tab=LS.get("tab","today"),fStatus=LS.get("fstatus","active"),fQuery="",sortBy=LS.get("sort","score"),studyView=LS.get("sview","tracks");
+let tab="today",fStatus=LS.get("fstatus","active"),fQuery="",sortBy=LS.get("sort","score"),studyView=LS.get("sview","tracks");
 let openJob=null,openTrack=null,pf={q:"",pattern:"",list:"",open:false};
 /* the number on the app icon (installed app, iOS 16.4+ / Android): what needs you today, same count the reminders carry */
 let badgeT=null;
@@ -73,7 +73,7 @@ function counts(){const js=jobsView(),u=a=>new Set(a.map(simKey)).size;
   return {active:u(js.filter(j=>ACTIVE.includes(j.status)&&!j.closed_at)),due:u(js.filter(j=>j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status))),
     all:u(js),...Object.fromEntries(STATUSES.map(s=>[s,u(js.filter(j=>j.status===s))]))}}
 function jobsHtml(){if(!D.loadedAt&&loading)return `<p class="meta">Loading your jobs…</p>`;
-  return `<div class="search">${ICON.search}<input class="in" id="q" type="search" placeholder="Search title or company" value="${esc(fQuery)}" aria-label="Search jobs"></div>
+  return `${isMember()?"":`<div class="rfetch" id="rfetch">${rfHtml()}</div>`}<div class="search">${ICON.search}<input class="in" id="q" type="search" placeholder="Search title or company" value="${esc(fQuery)}" aria-label="Search jobs"></div>
   <div id="jobsRes">${jobsResHtml()}</div>`}
 /* everything under the search box: redrawn on its own while you type, so the box keeps its focus and the page stays smooth */
 function jobsResHtml(){const c=counts(),gs=filtered(),shown=gs.slice(0,250);

@@ -270,7 +270,7 @@ function prepSheet(){const P=prepData();if(!P||!openPrep)return "";
   return openPrep.kind==="month"?monthSheet():openPrep.kind==="target"?targetSheet():openPrep.kind==="pool"?poolSheet():openPrep.kind==="review"?reviewSheet(P):openPrep.kind==="finish"?finishSheet(P):openPrep.kind==="add"?addSheet(P):backlogSheet(P)}
 function openPrepSheet(o){openPrep=o;history.pushState({s:1},"");render();scrollTo(0,0)}
 function bindToday(){const P=prepData();if(!P)return;const m=$("main");
-  m.onclick=e=>{if(e.target.closest("#tHero")){tab="hero";LS.set("tab",tab);render();scrollTo(0,0);return}
+  m.onclick=e=>{if(e.target.closest("#tHero")){tab="hero";render();scrollTo(0,0);return}
     const ms=e.target.closest("[data-markseen]");if(ms){const x=P.reviews.find(v=>v.id===ms.dataset.markseen);if(x)prepAct(()=>putReview({...x,marked:{...x.marked,seen:true}}));return}
     const sm=e.target.closest("[data-selfmark]");if(sm){openPrepSheet({kind:"review",review:sm.dataset.selfmark});return}
     if(e.target.closest("#tSession a[data-help]")){const s=openSessionP(P);if(s)helpOpenedP(s);return}
