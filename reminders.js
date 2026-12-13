@@ -302,11 +302,11 @@
     return `<label style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><input type="checkbox" data-r="on"${cb} ${s.on ? "checked" : ""}> <b>Reminders on</b></label>
       <fieldset class="lf" style="border:1px solid var(--line);border-radius:10px;padding:8px 12px"><legend class="meta">What to remind you of</legend>
       ${Object.keys(TYPES).map(k => `<label style="display:flex;gap:8px;margin:5px 0;align-items:flex-start;text-align:left"><input type="checkbox" data-r="t:${k}"${cb} ${s.types[k] ? "checked" : ""}> <span>${esc(TYPES[k])}</span></label>`).join("")}</fieldset>
-      ${row("The day's reminder at", `<input type="time" data-r="daily_at" value="${s.daily_at}"${n}>`)}
-      <div style="display:flex;gap:8px">${row("Weekly review on", `<select data-r="wday"${n}>${DAYS.map((d, i) => `<option value="${i}" ${s.weekly.day === i ? "selected" : ""}>${d}</option>`).join("")}</select>`)}
-        ${row("at", `<input type="time" data-r="wat" value="${s.weekly.at}"${n}>`)}</div>
-      <div style="display:flex;gap:8px">${row("Quiet from", `<input type="time" data-r="qfrom" value="${s.quiet.from}"${n}>`)}${row("until", `<input type="time" data-r="qto" value="${s.quiet.to}"${n}>`)}</div>
-      ${row("At most this many a day (interviews always come)", `<input type="number" min="1" max="10" data-r="max" value="${s.max_per_day}" style="width:80px">`)}
+      ${row("The day's reminder at", `<input type="time" data-r="daily_at" value="${s.daily_at}"${c}${n}>`)}
+      <div style="display:flex;gap:8px">${row("Weekly review on", `<select data-r="wday"${c}${n}>${DAYS.map((d, i) => `<option value="${i}" ${s.weekly.day === i ? "selected" : ""}>${d}</option>`).join("")}</select>`)}
+        ${row("at", `<input type="time" data-r="wat" value="${s.weekly.at}"${c}${n}>`)}</div>
+      <div style="display:flex;gap:8px">${row("Quiet from", `<input type="time" data-r="qfrom" value="${s.quiet.from}"${c}${n}>`)}${row("until", `<input type="time" data-r="qto" value="${s.quiet.to}"${c}${n}>`)}</div>
+      ${row("At most this many a day (interviews always come)", `<input type="number" min="1" max="10" data-r="max" value="${s.max_per_day}"${c} style="width:80px">`)}
       ${row("Optional plan for short days", `<input data-r="short" maxlength="200" placeholder="If I have only 15 minutes, I'll do one review." value="${esc(s.intentions.short)}"${c}>`)}
       ${row("Optional plan for missed days", `<input data-r="missed" maxlength="200" placeholder="If I miss a session, I'll restart with a small task the next day." value="${esc(s.intentions.missed)}"${c}>`)}`;
   }

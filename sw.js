@@ -1,6 +1,6 @@
 // Eonova phone app: keeps the app's own files on the phone so it opens offline. Your data isn't cached here
 // (the page keeps the last loaded list itself); requests to Supabase always go to the network.
-const CACHE = "eonova-41a5a5721bd1";
+const CACHE = "eonova-eb72c4393293";
 const FILES = ["./", "./index.html", "./app.css", "./app-core.js", "./app-screens.js", "./app-today.js", "./app-game.js", "./app-prep.js", "./app-extra.js", "./today.js", "./progress.js", "./crypt.js", "./pools.json", "./search.json", "./figures.js", "./game.js", "./gameart.js", "./library.js", "./reminders.js", "./jobsearch.js", "./skilltree.js", "./skillicons.js", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./icon-32.png"].concat(
   ["slash", "hit", "hurt", "slam", "magic", "zap", "coins", "buy", "equip", "win", "retreat", "step", "crit"].map(n => `./sfx/${n}.mp3`));
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

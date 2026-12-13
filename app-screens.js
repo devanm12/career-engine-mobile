@@ -164,8 +164,7 @@ function jobSheet(){const j=jobsView().find(x=>x.id===openJob);if(!j){openJob=nu
     ${briefP(j)}
     ${reasonsOf(j).length?`<div class="card"><h3>Why it matched</h3><div class="tags">${reasonsOf(j).map(r=>`<span class="tag">${esc(r)}</span>`).join("")}</div></div>`:""}
     ${sims.length?`<div class="card"><h3>${sims.length} similar posting${sims.length>1?"s":""}</h3>${sims.map(s=>`<p style="margin:6px 0"><a href="${esc(s.apply_url||s.url)}" target="_blank" rel="noopener">${esc(s.location_raw||s.title)}</a> <span class="meta">${esc(s.status)}</span></p>`).join("")}</div>`:""}
-    <div class="card"><h3>Description</h3><div class="desc" id="desc">${d===undefined?'<span class="meta">Loading…</span>':esc(d||"(none)")}</div>
-      <button class="btn" id="dmore" style="margin-top:8px">Show all</button></div></main></div>`}
+    <div class="card"><h3>Description</h3><div class="desc" id="desc">${d===undefined?'<span class="meta">Loading…</span>':esc(d||"(none)")}</div></div></main></div>`}
 function ivCollect(){return [...document.querySelectorAll("#sheet .iv")].map(b=>{const o={};b.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value);return o})}
 async function loadDesc(id){if(descCache[id]!==undefined)return;try{const r=await rest("jobs?id=eq."+id+"&select=description");descCache[id]=(r[0]||{}).description||""}
   catch(e){descCache[id]=navigator.onLine?"(couldn't load the description)":"(offline: the description loads when you're back online)"}
@@ -218,7 +217,7 @@ function trackSheet(){const st=(D.meta||{}).study,t=st&&st.tracks.find(x=>x.id==
     ${(top.watch||[]).length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${top.watch.map(([n,u])=>`<a class="btn" style="justify-content:flex-start;text-align:left;min-height:44px" href="${esc(u)}" target="_blank" rel="noopener">▶ ${esc(n)}</a>`).join("")}</div>`:""}
     ${top.items.length?top.items.map(it=>{const s=(p[it.item]||{}).status||"not started",ls=mobileLinks(it.links);return `<div class="row2"><div class="grow"><div>${esc(it.title)}${it.minutes?` <span class="meta">· ${it.minutes} min</span>`:""}</div>
     ${ls.length?`<div class="meta">${ls.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${/youtube\.com|youtu\.be/.test(u)?"▶ ":""}${esc(n)}</a>`).join(" · ")}</div>`
-      :(it.links||[]).length?`<div class="meta">Practice on your PC</div>`:""}${it.guide?Fig.guide(it.guide):""}
+      :(it.links||[]).length?`<div class="meta">Practice on your PC</div>`:""}${it.guide?Fig.guide(it.guide):""}</div>
     <select class="in" data-item="${esc(it.item)}" aria-label="Status of ${esc(it.title)}" style="min-height:40px;padding:6px 8px;font-size:14px">${opts.map(o=>`<option ${o===s?"selected":""}>${o}</option>`).join("")}</select></div>`}).join(""):`<p class="meta">Nothing here.</p>`}</div>`).join("")}</main></div>`}
 function problemsHtml(st){const p=progView(),q=pf.q.toLowerCase();let ps=st.problems;
   if(pf.pattern)ps=ps.filter(x=>x.pattern===pf.pattern);

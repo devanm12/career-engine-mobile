@@ -101,8 +101,7 @@ textarea.in{min-height:88px;resize:vertical}
 .seg button{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:38px;font-size:14px}
 .seg button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .seg.hv button{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:7px 10px;font-size:12.5px;min-width:60px;flex:1 1 0;border-radius:12px}.seg.hv .gi{width:21px;height:21px}
-.desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55;max-height:280px;overflow:hidden;position:relative}
-.desc.full{max-height:none}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
 .iv{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 /* study */
 .bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}

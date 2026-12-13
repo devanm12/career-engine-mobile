@@ -17,7 +17,7 @@ function remindersCard(){const s=Rem.settings(remSettings()),list=Rem.today(remI
     :remSub?`<p class="meta" style="margin:0 0 8px">This phone gets your reminders.</p><button class="btn block" id="remOff">Stop them on this phone</button>`
     :`<button class="btn primary block" id="remOn">Allow notifications on this phone</button>`;
   return `<div class="card" id="remCard"><h3>Reminders</h3><p class="meta" style="margin:0 0 10px">To help you remember and come back, never to pile up. You choose what, when and how many; nothing in quiet hours.</p>
-    ${Rem.form(s,"input")}<button class="btn block" id="remSave">Save reminder settings</button>
+    ${Rem.form(s,"in")}<button class="btn block" id="remSave">Save reminder settings</button>
     <h3 style="margin:16px 0 6px">This phone</h3>${phone}
     <h3 style="margin:16px 0 6px">Today${s.on?"":" (if they were on)"}</h3>${list.length?list.map(r=>`<div class="note"><span class="t"><b>${esc(Rem.when(r,s))}</b> ${esc(r.title)}<br><span class="meta" style="font-size:12.5px">${esc(r.body)}</span></span></div>`).join(""):`<p class="meta" style="margin:0">Nothing today.</p>`}</div>`}
 function bindReminders(){if(!$("remCard"))return;
@@ -131,7 +131,7 @@ function bindJobSheet(){const j=jobsView().find(x=>x.id===openJob);$("close").on
   document.querySelectorAll("[data-ivrm]").forEach(b=>b.onclick=()=>{const l=ivCollect();l.splice(+b.dataset.ivrm,1);edit("job",j.id,"interviews",l)});
   document.querySelectorAll("[data-ivcal]").forEach(b=>b.onclick=()=>dlIcs(`interview-${j.id}.ics`,JobSearch.icsFor(j,ivCollect()[+b.dataset.ivcal])));
   document.querySelectorAll("[data-fucal]").forEach(b=>b.onclick=()=>dlIcs(`follow-up-${j.id}.ics`,JobSearch.icsFor(j)));
-  $("dmore").onclick=()=>{const d=$("desc");d.classList.toggle("full");$("dmore").textContent=d.classList.contains("full")?"Show less":"Show all"}}
+}
 function bindTrackSheet(){$("close").onclick=closeSheet;
   document.querySelectorAll("[data-tquiz]").forEach(b=>b.onclick=()=>startPool(b.dataset.tquiz,b.dataset.ttitle));
   document.querySelectorAll("[data-item]").forEach(s=>s.onchange=()=>{const it=s.dataset.item,v=s.value;edit("study",it,"status",v);
