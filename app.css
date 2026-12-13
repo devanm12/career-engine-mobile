@@ -29,6 +29,10 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;backgrou
 nav.tabs button{flex:1 1 0;min-width:0;border:0;background:none;padding:6px 0;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--accent);font-weight:600}
+nav.tabs button{position:relative;z-index:1}
+nav.tabs .tind{position:absolute;top:4px;left:var(--left,0px);width:calc((100% - var(--left,0px) - var(--right,0px))/var(--n));height:32px;display:flex;justify-content:center;pointer-events:none;
+  transform:translateX(calc(var(--i)*100%));transition:transform .3s cubic-bezier(.3,.7,.2,1)}
+nav.tabs .tind::before{content:"";width:56px;border-radius:16px;background:color-mix(in srgb,var(--accent) 15%,transparent)}
 .iconbtn{border:0;background:var(--surface2);border-radius:999px;min-width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;gap:6px}
 .iconbtn svg{width:20px;height:20px}
 /* controls */
@@ -90,8 +94,8 @@ textarea.in{min-height:88px;resize:vertical}
 .hint{font-size:12.5px;color:var(--muted);text-align:center;margin:4px 0 12px}
 /* sheet (job details, study track) */
 .sheet{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.sheet header.top{border-bottom:1px solid var(--line)}
-.sheet main{padding-bottom:calc(var(--bot) + 32px)}
+.sheet header.top,.sheet-ghost header.top{border-bottom:1px solid var(--line)}
+.sheet main,.sheet-ghost main{padding-bottom:calc(var(--bot) + 32px)}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:38px;font-size:14px}
@@ -193,6 +197,51 @@ nav .tab.on>svg.ui{opacity:1}
 .shit .tag{flex:none;font-size:11px}mark.hs{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .flash{animation:flash 1.6s ease-out}@keyframes flash{0%,30%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
 .mark{padding:10px 0;border-top:1px solid var(--line)}.mark:first-of-type{border-top:0;padding-top:2px}.mpts{list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:14px}.mpts .ok span{color:var(--ok)}.mpts .bad span{color:var(--bad)}
-.rfetch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px}.rfetch .meta{flex:1 1 100%}
+.rfetch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px}.rfetch:empty{display:none}
+#rfGo span{font-size:14px;font-weight:600}#rfGo[disabled]{opacity:.6}.rfetch .meta{flex:1 1 100%}
 .rfetch .pbar{flex:1 1 100%;height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}.rfetch .pbar i{display:block;height:100%;background:var(--accent);transition:width .4s}
 @media(prefers-reduced-motion:reduce){.rfetch .pbar i{transition:none}}
+/* motion (phone/app-screens.js animateScreen): only when the screen changes, only transform and opacity */
+@keyframes m-in-r{from{opacity:0;transform:translateX(28px)}}@keyframes m-in-l{from{opacity:0;transform:translateX(-28px)}}
+@keyframes m-back{from{opacity:.55;transform:translateX(-24px)}}@keyframes m-sheet-in{from{transform:translateX(100%)}}
+@keyframes m-sheet-out{to{transform:translateX(100%)}}@keyframes m-sheet-left{to{transform:translateX(-30%);opacity:0}}@keyframes m-grow{from{width:0}}
+@keyframes m-pop{40%{transform:scale(.82)}75%{transform:scale(1.08)}}
+@keyframes m-right{40%{transform:scale(1.04)}}@keyframes m-wrong{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes m-toast{from{opacity:0;transform:translateY(16px)}}
+main.m-next{animation:m-in-r .22s cubic-bezier(.2,.7,.2,1)}main.m-prev{animation:m-in-l .22s cubic-bezier(.2,.7,.2,1)}
+main.m-back{animation:m-back .26s ease-out}
+.sheet.m-open{animation:m-sheet-in .28s cubic-bezier(.2,.8,.2,1)}
+.sheet-ghost{position:fixed;inset:0;z-index:41;background:var(--bg);overflow:hidden;pointer-events:none;box-shadow:-8px 0 24px rgba(0,0,0,.18);
+  animation:m-sheet-out .24s cubic-bezier(.4,0,1,1) forwards}
+nav.tabs button.pop svg{animation:m-pop .32s ease-out}
+:is(main.m-next,main.m-prev,main.m-back,.sheet.m-open) :is(.bar>i,.pbar>i){animation:m-grow .6s .12s cubic-bezier(.2,.7,.2,1) backwards}
+.qzo .btn.right{animation:m-right .3s ease-out}.qzo .btn.wrong{animation:m-wrong .36s ease-in-out}
+.toast:not(.hide){animation:m-toast .22s cubic-bezier(.2,.8,.2,1)}
+.job.leaving{transition:height .2s ease-in,margin .2s ease-in,opacity .2s;overflow:hidden;opacity:0;margin-bottom:0}
+@media(prefers-reduced-motion:reduce){main.m-next,main.m-prev,main.m-back,.sheet.m-open,nav.tabs button.pop svg,.qzo .btn.right,.qzo .btn.wrong,.toast,
+  :is(.bar>i,.pbar>i){animation:none!important}nav.tabs .tind,.job.leaving{transition:none}.sheet-ghost{display:none}}
+/* motion, batch 2 */
+@keyframes m-rise{from{opacity:0;transform:translateY(14px)}}@keyframes m-shim{to{background-position:-200% 0}}
+@keyframes m-glow{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
+@keyframes m-draw{to{stroke-dashoffset:0}}@keyframes m-badge{0%{transform:scale(0)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes m-float{0%{opacity:0;transform:translate(-50%,0)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-64px)}}
+@keyframes m-spark{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1*var(--d))) scale(.4)}}
+main.m-cascade>:is(.card,.week,div,ul.list>li),main.m-cascade #jobsRes .list>li{animation:m-rise .34s cubic-bezier(.2,.7,.2,1) backwards}
+main.m-cascade>:nth-child(2),main.m-cascade .list>li:nth-child(2){animation-delay:.04s}main.m-cascade>:nth-child(3),main.m-cascade .list>li:nth-child(3){animation-delay:.08s}
+main.m-cascade>:nth-child(4),main.m-cascade .list>li:nth-child(4){animation-delay:.12s}main.m-cascade>:nth-child(5),main.m-cascade .list>li:nth-child(5){animation-delay:.16s}
+main.m-cascade>:nth-child(6),main.m-cascade .list>li:nth-child(6){animation-delay:.2s}main.m-cascade>:nth-child(n+7),main.m-cascade .list>li:nth-child(n+7){animation-delay:.24s}
+main.m-cascade :is(.bar>i,.pbar>i,.xpbar>i){animation:m-grow .7s .2s cubic-bezier(.2,.7,.2,1) backwards}
+.sk .sk-b{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--line) 0%,var(--surface2) 50%,var(--line) 100%);background-size:200% 100%;animation:m-shim 1.2s linear infinite}
+.job.sk .face{pointer-events:none}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.job.fresh{animation:m-glow 2.4s ease-out}
+.row2{position:relative}.row2.m-done{animation:m-glow 1.4s ease-out;border-radius:10px}
+.m-check{position:absolute;right:-4px;top:-8px;width:24px;height:24px;border-radius:50%;background:var(--ok);display:grid;place-items:center;animation:m-badge .3s ease-out;pointer-events:none}
+.m-check svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:m-draw .35s .15s ease-out forwards}
+.xpfloat{position:fixed;z-index:70;pointer-events:none;font-weight:800;font-size:15px;color:#b98a00;text-shadow:0 1px 0 rgba(255,255,255,.8);animation:m-float 1.2s ease-out forwards}
+.burst{position:fixed;z-index:70;pointer-events:none;width:0;height:0}
+.burst i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#f0b400;animation:m-spark .8s cubic-bezier(.2,.7,.2,1) forwards}
+.burst i:nth-child(3n){background:var(--accent)}.burst i:nth-child(3n+1){background:var(--ok)}
+@media(prefers-reduced-motion:reduce){main.m-cascade *,main.m-cascade>*,.job.fresh,.row2.m-done,.sk .sk-b{animation:none!important}}
+.sheet-ghost.left{animation:m-sheet-left .26s cubic-bezier(.4,0,1,1) forwards;box-shadow:none}
+@keyframes m-fadein{from{opacity:0;transform:scale(.985)}}.m-enter{animation:m-fadein .32s ease-out}.auth{animation:m-fadein .3s ease-out}
+@media(prefers-reduced-motion:reduce){.m-enter,.auth{animation:none}}

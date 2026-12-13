@@ -16,7 +16,7 @@ function heroCardP(){if(!gameOn())return "";const g=gameState();if(!g)return "";
   return `<div class="card herocard" id="tHero" role="button" tabindex="0" aria-label="Open your hero">${Game.heroOf(g,56,{mood:heroMood(g),level:g.level})}<div class="hs">
     <b>${esc(g.age.title)}</b> <span class="meta">· level ${g.level}</span><div class="xpbar"><i style="--p:${p}%"></i></div>
     <div class="meta" style="font-size:12.5px">${g.destination?(openSessionP(prepData())?"🧭 Out at ":"🧭 Next: ")+esc(g.destination.title):"🧭 Pick a trip in Hero"}</div></div>
-    <div style="text-align:right"><div class="coin">${COIN()} ${g.coins}</div><div class="meta" style="font-size:12.5px">🔥 ${g.streak.daily} · ${g.streak.weekly} wk</div></div></div>${Game.comebackHtml(g)}`}
+    <div style="text-align:right"><div class="coin">${COIN()} <span data-count="${g.coins}">${g.coins}</span></div><div class="meta" style="font-size:12.5px">🔥 ${g.streak.daily} · ${g.streak.weekly} wk</div></div></div>${Game.comebackHtml(g)}`}
 /* game pictures: an icon in the text colour; a tile (gt) with a state: gold, off, boss; the coin */
 /* what the hero is doing right now: training while you study, or out on the expedition you picked */
 /* company logos: the 96 px copies your PC sends with the sync (the app itself holds none and asks no one), else a
@@ -35,9 +35,9 @@ function heroHtml(){if(!gameOn())return `<div class="empty">${GT("tab:overview",
   if(heroView!=="overview")return tabs+heroSub(g);
   const p=Math.round(100*(g.xp-g.levelXp)/Math.max(1,g.nextXp-g.levelXp)),mx=Math.max(10,...Object.values(g.stats)),na=g.nextAge;
   return `${tabs}<div class="hero-art">${Game.homeBack(g)}${Game.heroOf(g,150,{mood:heroMood(g),level:g.level})}${Game.moodText(g,heroMood(g))?`<p class="meta hero-mood">${esc(Game.moodText(g,heroMood(g)))}</p>`:""}</div>
-  <div class="card"><h3>${esc(g.age.title)} · level ${g.level}</h3><div class="xpbar"><i style="--p:${p}%"></i></div><p class="meta" style="margin:0">${g.nextXp-g.xp} XP to level ${g.level+1}</p>
+  <div class="card"><h3>${esc(g.age.title)} · level ${g.level}</h3><div class="xpbar"><i style="--p:${p}%"></i></div><p class="meta" style="margin:0"><span data-count="${g.nextXp-g.xp}">${g.nextXp-g.xp}</span> XP to level ${g.level+1}</p>
     ${na?`<p class="meta" style="margin:6px 0 0">Next age, <b>${esc(na.title)}</b>: level ${na.level}${na.competent?`, ${na.competent} topics Competent (now ${g.competent})`:""}${na.bosses?`, ${na.bosses} boss${na.bosses>1?"es":""}`:""}.</p>`:""}</div>
-  <div class="card" style="display:flex;justify-content:space-between;gap:10px"><div><div class="meta">Coins</div><div class="coin" style="font-size:20px">${COIN()} ${g.coins}</div></div>
+  <div class="card" style="display:flex;justify-content:space-between;gap:10px"><div><div class="meta">Coins</div><div class="coin" style="font-size:20px">${COIN()} <span data-count="${g.coins}">${g.coins}</span></div></div>
     <div><div class="meta">Streak</div><div>🔥 ${g.streak.daily} d · ${g.streak.weekly} wk</div><div class="meta" style="font-size:12px">${g.streak.freezes} freeze${g.streak.freezes===1?"":"s"}</div></div>
     <div><div class="meta">Morale</div><div style="font-size:20px">${g.morale}</div></div></div>
   <div class="card"><h3>Stats</h3>${Game.STATS.map(s=>`<div class="stat"><span>${GI("stat:"+s)} ${Game.STAT_TITLE[s]}</span><div class="xpbar"><i style="--p:${Math.round(100*g.stats[s]/mx)}%"></i></div><b style="text-align:right">${g.stats[s]}</b></div>`).join("")}</div>

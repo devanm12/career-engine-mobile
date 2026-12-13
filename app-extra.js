@@ -88,7 +88,7 @@ function markApplied(j){edit("job",j.id,"status","Applied");if(jsOn()){const fu=
 function bindLock(){if(!$("lockGo"))return;
   const go=async()=>{const b=$("lockGo"),pw=$("lockP").value;if(!pw)return;b.disabled=true;b.textContent="Checking…";
     try{const k=await Crypt.derive(pw,D.meta.crypto);if(!(await Crypt.check(k,D.meta.crypto))){toast("That passphrase doesn't match the one on your PC.");b.disabled=false;b.textContent="Unlock";return}
-      LS.set("enckey",k);toast("Unlocked.");load()}catch(e){toast(e.message);b.disabled=false;b.textContent="Unlock"}};
+      LS.set("enckey",k);toast("Unlocked.");if(!stillMotion()){const m=$("main");if(m){m.classList.remove("m-enter");void m.offsetWidth;m.classList.add("m-enter")}}load()}catch(e){toast(e.message);b.disabled=false;b.textContent="Unlock"}};
   $("lockGo").onclick=go;$("lockP").onkeydown=e=>{if(e.key==="Enter")go()}}
 function bindMain(){bindLock();
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;openJob=openTrack=openPrep=null;render();scrollTo(0,0)});
@@ -134,7 +134,8 @@ function bindJobSheet(){const j=jobsView().find(x=>x.id===openJob);$("close").on
   $("dmore").onclick=()=>{const d=$("desc");d.classList.toggle("full");$("dmore").textContent=d.classList.contains("full")?"Show less":"Show all"}}
 function bindTrackSheet(){$("close").onclick=closeSheet;
   document.querySelectorAll("[data-tquiz]").forEach(b=>b.onclick=()=>startPool(b.dataset.tquiz,b.dataset.ttitle));
-  document.querySelectorAll("[data-item]").forEach(s=>s.onchange=()=>edit("study",s.dataset.item,"status",s.value));}
+  document.querySelectorAll("[data-item]").forEach(s=>s.onchange=()=>{const it=s.dataset.item,v=s.value;edit("study",it,"status",v);
+    if(v==="done")fxDone(document.querySelector(`#sheet select[data-item="${CSS.escape(it)}"]`)?.closest(".row2"))});}
 /* pull down to refresh: from the top of a screen, pulling down past the mark runs the same sync as the refresh button
    (the page's overscroll-behavior turns off the browser's own reload on purpose, so this is the app's own gesture).
    The pulled spinner looks like the refresh button and stays under your finger while you hold; let go past the mark
@@ -172,7 +173,10 @@ function bindSwipe(li){const face=li.querySelector(".face"),id=+li.dataset.id;le
     if(!dir&&(Math.abs(mx)>10||Math.abs(my)>10))dir=Math.abs(mx)>Math.abs(my)?"h":"v";
     if(dir!=="h")return;dx=mx;face.style.transform=`translateX(${dx}px)`;li.classList.toggle("go-right",dx>0);li.classList.toggle("go-left",dx<0)},{passive:true});
   face.addEventListener("touchend",()=>{face.classList.remove("drag");const j=jobsView().find(x=>x.id===id);
-    if(dir==="h"&&Math.abs(dx)>90&&j){face.style.transform=`translateX(${dx>0?"110%":"-110%"})`;setTimeout(()=>setStatus(j,dx>0?"Saved":"Skipped"),160)}
+    if(dir==="h"&&Math.abs(dx)>90&&j){face.style.transform=`translateX(${dx>0?"110%":"-110%"})`;const to=dx>0?"Saved":"Skipped";
+      if(stillMotion())setTimeout(()=>setStatus(j,to),160);
+      else setTimeout(()=>{li.style.height=li.offsetHeight+"px";void li.offsetWidth;li.classList.add("leaving");li.style.height="0px";   // the gap closes, then the list updates
+        setTimeout(()=>setStatus(j,to),200)},160)}
     else{face.style.transform="";li.classList.remove("go-right","go-left")}
     setTimeout(()=>{dir=null},50)})}
 
@@ -186,7 +190,7 @@ if(window.SkillIcons&&SkillIcons.watch)SkillIcons.watch(document.body);   // wor
 /* fetching jobs from the phone (admins): the fetch itself runs on your PC, which has Eonova's fetchers. The phone asks
    through Supabase (request_fetch), your PC picks the ask up within about half a minute and reports its progress,
    shown here like the PC page's bar. When it's done the new jobs are already synced, so the list reloads. */
-let RF=null,rfTimer=null,rfPrev="idle";
+var RF=null,rfTimer=null,rfPrev="idle";   // var: the first render runs before this file finishes loading
 const rfAge=t=>t?(Date.now()-Date.parse(t))/1000:1e9;
 const rfN=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 function rfState(){const r=RF;if(!r)return "idle";
@@ -194,7 +198,10 @@ function rfState(){const r=RF;if(!r)return "idle";
   if(r.requested_at&&r.requested_at!==r.handled_at)return rfAge(r.requested_at)>90?"waiting":"asked";
   if(r.finished_at&&rfAge(r.finished_at)<600)return "done";
   return "idle"}
-function rfHtml(){if(isMember())return "";const s=rfState(),r=RF||{},busy=["running","asked","waiting"].includes(s);let body="";
+/* the button sits in the Jobs header next to refresh; what it's doing shows under the header only while there's news */
+function rfBtnHtml(){const busy=["running","asked","waiting"].includes(rfState());
+  return `<button class="iconbtn" id="rfGo"${busy?' disabled aria-busy="true"':""} aria-label="${busy?"Fetching new jobs":"Fetch new jobs"}">${ICON.fetch}<span>${busy?"Fetching":"Fetch"}</span></button>`}
+function rfHtml(){if(isMember())return "";const s=rfState(),r=RF||{};let body="";
   if(s==="running"){const m=/^(\d+)\/(\d+)\s*(.*)$/.exec(r.progress||"");
     body=`<div class="meta" role="status">${m?`Checking ${esc(m[3])} (${m[1]} of ${m[2]})`:r.progress==="tech news"?"Getting tech news…":"Your PC is starting the fetch…"}</div>
       <div class="pbar" role="progressbar" aria-label="Fetch progress"${m?` aria-valuemin="0" aria-valuemax="${m[2]}" aria-valuenow="${m[1]}"`:""}><i style="width:${m?Math.max(4,Math.round(m[1]/m[2]*100)):4}%"></i></div>`}
@@ -202,12 +209,12 @@ function rfHtml(){if(isMember())return "";const s=rfState(),r=RF||{},busy=["runn
   else if(s==="waiting")body=`<div class="meta" role="status">Waiting for your PC: Eonova needs to be running on it. The fetch starts as soon as it is.</div>`;
   else if(s==="done"){const x=r.result||{},at=new Date(r.finished_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     body=`<div class="meta" role="status">${x.error?`Fetch failed: ${esc(x.error)}`:`Done ${at}: ${rfN(x.new_jobs||0,"new job")} from ${x.seen||0} checked${x.errors?`, ${rfN(x.errors,"company")} had errors`.replace("companys","companies"):""}`}</div>`}
-  return `<button class="btn sm" id="rfGo"${busy?" disabled":""}>${busy?"Fetching…":"Fetch new jobs"}</button>${body}`}
-function rfPaint(){const el=$("rfetch");if(el)el.innerHTML=rfHtml()}
+  return body}
+function rfPaint(){const el=$("rfetch");if(el)el.innerHTML=rfHtml();const b=$("rfGo");if(b)b.outerHTML=rfBtnHtml()}
 async function rfLoad(){clearTimeout(rfTimer);rfTimer=null;if(isMember()||!navigator.onLine)return;
   try{RF=((await rest("remote_fetch?select=*"))||[])[0]||null}catch(e){if(e instanceof AuthError)throw e;return}   // no table yet (older setup SQL): no button state
   const s=rfState();rfPaint();
-  if(s==="done"&&["running","asked","waiting"].includes(rfPrev)){rfPrev=s;load();return}   // the new jobs are synced: show them
+  if(s==="done"&&["running","asked","waiting"].includes(rfPrev)){rfPrev=s;freshSince=Date.parse(RF.handled_at||RF.requested_at)||0;freshUntil=Date.now()+6000;load();return}   // the new jobs are synced: show them
   rfPrev=s;
   if(["running","asked","waiting"].includes(s))rfTimer=setTimeout(()=>{if(!document.hidden)rfLoad().catch(()=>{});else rfTimer=null},3000)}
 document.addEventListener("click",async e=>{if(!e.target.closest("#rfGo"))return;
@@ -216,3 +223,36 @@ document.addEventListener("click",async e=>{if(!e.target.closest("#rfGo"))return
     rfTimer=setTimeout(()=>rfLoad().catch(()=>{}),3000)}
   catch(err){toast("Couldn't ask your PC: "+err.message)}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!rfTimer&&["running","asked","waiting"].includes(rfState()))rfLoad().catch(()=>{})});
+
+/* ---------- motion, batch 2: small rewards and placeholders (all skipped with "reduce motion", the level-up note kept) ---------- */
+/* placeholder cards with a shimmer while the first load runs */
+function skeletonHtml(kind,n){const one=kind==="job"
+  ?`<li class="job sk" aria-hidden="true"><div class="face"><i class="sk-b" style="width:44px;height:44px;border-radius:12px"></i><div><i class="sk-b" style="width:78%"></i><i class="sk-b" style="width:52%;margin-top:8px"></i></div><i class="sk-b" style="width:34px;height:22px;border-radius:99px"></i></div></li>`
+  :`<div class="card sk" aria-hidden="true"><i class="sk-b" style="width:40%"></i><i class="sk-b" style="width:90%;margin-top:12px"></i><i class="sk-b" style="width:70%;margin-top:8px"></i></div>`;
+  const all=Array(n).fill(one).join("");return `<p class="sr" role="status">Loading…</p>${kind==="job"?`<ul class="list">${all}</ul>`:all}`}
+/* jobs that arrived with a fetch from the phone glow for a moment */
+var freshSince=0,freshUntil=0;
+function isFresh(j){return Date.now()<freshUntil&&j.found_at&&Date.parse(j.found_at)>=freshSince}
+/* numbers count up when their screen opens */
+function fxCountUp(root){if(!root||stillMotion())return;root.querySelectorAll("[data-count]").forEach(el=>{const to=+el.dataset.count;if(!(to>1))return;
+  const t0=performance.now(),d=650;el.textContent="0";
+  const step=t=>{const k=Math.min(1,(t-t0)/d);el.textContent=String(Math.round(to*(1-Math.pow(1-k,3))));if(k<1&&el.isConnected)requestAnimationFrame(step)};
+  requestAnimationFrame(step)})}
+/* a study item ticked done: the row glows and a check draws itself */
+function fxDone(row){if(!row||stillMotion())return;row.classList.add("m-done");
+  const c=document.createElement("span");c.className="m-check";c.setAttribute("aria-hidden","true");
+  c.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';row.appendChild(c);setTimeout(()=>{c.remove();row.classList.remove("m-done")},1500)}
+/* XP: when it goes up (anything you did, or what a sync brought), "+N XP" floats up from the Hero tab (or the middle);
+   a new level gets a burst and a note */
+var xpSeen=null,xpSig="";
+function xpWatch(){if(!D.loadedAt||typeof gameOn!=="function"||!gameOn())return;
+  const sig=queue.length+"|"+D.loadedAt+"|"+Object.values(D.prep||{}).reduce((n,t)=>n+Object.keys(t||{}).length,0);if(sig===xpSig)return;xpSig=sig;
+  let g;try{g=gameState()}catch(e){return}if(!g)return;const prev=xpSeen;xpSeen={xp:g.xp,level:g.level};if(!prev)return;
+  if(g.xp>prev.xp)fxXp(g.xp-prev.xp);if(g.level>prev.level)fxLevel(g.level)}
+function fxAnchor(){const b=document.querySelector('nav.tabs [data-tab="hero"]');const r=b?b.getBoundingClientRect():null;
+  return r?{x:r.left+r.width/2,y:r.top}:{x:innerWidth/2,y:innerHeight-120}}
+function fxXp(n){if(stillMotion())return;const a=fxAnchor(),el=document.createElement("div");el.className="xpfloat";el.setAttribute("aria-hidden","true");
+  el.textContent=`+${n} XP`;el.style.left=a.x+"px";el.style.top=a.y+"px";document.body.appendChild(el);setTimeout(()=>el.remove(),1300)}
+function fxLevel(level){toast(`Level ${level}! Your hero grew stronger.`);if(stillMotion())return;
+  const b=document.createElement("div");b.className="burst";b.setAttribute("aria-hidden","true");const a=fxAnchor();b.style.left=a.x+"px";b.style.top=a.y+"px";
+  b.innerHTML=Array.from({length:12},(_,i)=>`<i style="--a:${i*30}deg;--d:${50+(i%3)*14}px"></i>`).join("");document.body.appendChild(b);setTimeout(()=>b.remove(),1000)}

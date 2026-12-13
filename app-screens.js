@@ -11,18 +11,49 @@ function scheduleBadge(){if(!("setAppBadge" in navigator))return;clearTimeout(ba
 let persistAsked=false;
 function keepData(){if(persistAsked||!(navigator.storage&&navigator.storage.persist))return;persistAsked=true;
   navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}
+/* motion between screens. render() redraws the whole screen whenever anything changes (a sync, an edit), so
+   animations are keyed to the *screen* changing, never to a redraw: switching tabs slides the new one in from its
+   side, a detail screen slides in from the right, and closing one slides a copy of it away while the screen under it
+   settles back. The DOM is always updated at once (nothing waits on an animation). Off with "reduce motion". */
+let lastScreen=null,lastTabI=-1;const seenTabs=new Set();
+const stillMotion=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
+function screenKey(){return tab+"|"+(openJob?"j"+openJob:openTrack?"t"+openTrack:openPrep?"p"+(openPrep.kind||"")+(openPrep.title||"")+(openPrep.review||""):"")}
+function screenMotion(prev,next,tabs){if(prev==null||prev===next)return null;
+  const [pt,ps]=prev.split("|"),[nt,ns]=next.split("|");
+  if(ps&&ns&&ps!==ns)return "swap";if(ns&&ps!==ns)return "open";if(ps&&!ns)return "close";
+  return tabs.indexOf(nt)>tabs.indexOf(pt)?"next":"prev"}
+function animateScreen(mo,ghost,scrollTop,oldI,newI){
+  if(!mo){}else if(mo==="open"){const s=document.querySelector(".sheet");if(s)s.classList.add("m-open")}
+  else if(mo==="close"||mo==="swap"){   // close: the screen underneath eases back; swap: the next one (say the next review) comes in from the right
+    if(mo==="close")$("main").classList.add("m-back");else{const s=document.querySelector(".sheet");if(s)s.classList.add("m-open")}
+    if(ghost){ghost.className="sheet-ghost"+(mo==="swap"?" left":"");ghost.removeAttribute("id");ghost.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
+      ghost.setAttribute("aria-hidden","true");ghost.inert=true;document.body.appendChild(ghost);ghost.scrollTop=scrollTop;
+      const bye=()=>ghost.remove();ghost.addEventListener("animationend",bye,{once:true});setTimeout(bye,700)}}
+  else $("main").classList.add(mo==="next"?"m-next":"m-prev");
+  if(oldI>=0&&oldI!==newI){const ind=document.querySelector("nav.tabs .tind"),b=document.querySelector("nav.tabs button.on");
+    if(ind){ind.style.transition="none";ind.style.transform=`translateX(${oldI*100}%)`;void ind.offsetWidth;ind.style.transition="";ind.style.transform=""}
+    if(b)b.classList.add("pop")}}
 function render(){const app=$("app");scheduleBadge();
   if(!cfg){app.innerHTML=setupHtml();bindSetup();return}
   if(!session){app.innerHTML=signInHtml();bindSignIn();return}
   if(session.must_change){app.innerHTML=newPasswordHtml();bindNewPassword();return}
   if(isMember()){D.meta=memberMeta();if(tab==="jobs")tab="today"}
   const keepScroll=openJob||openTrack||openPrep?null:scrollY;
+  const tabs=[["today","Today"]].concat(isMember()?[]:[["jobs","Jobs"]]).concat([["study","Study"]]).concat(D.meta&&D.meta.prep&&gameOn()?[["hero","Hero"]]:[]).concat([["more","More"]]);
+  const tabI=Math.max(0,tabs.findIndex(([k])=>k===tab)),key=screenKey(),mo=screenMotion(lastScreen,key,tabs.map(([k])=>k)),oldI=lastTabI;
+  const oldSheet=mo==="close"||mo==="swap"?document.querySelector(".sheet"):null,oldTop=oldSheet?oldSheet.scrollTop:0;
+  const firstTime=!!D.loadedAt&&!seenTabs.has(tab)&&!openJob&&!openTrack&&!openPrep;if(D.loadedAt)seenTabs.add(tab);
+  lastScreen=key;lastTabI=tabI;
   app.innerHTML=`<header class="top"><div class="row"><h1>${{today:"Today",jobs:"Jobs",study:"Study",hero:"Hero"}[tab]||"More"}</h1>
-      <button class="iconbtn${loading?" spin":""}" id="refresh" aria-label="${loading?"Refreshing":"Refresh"}"${loading?' aria-busy="true"':""}>${ICON.sync}</button></div></header>
+      ${tab==="jobs"&&!isMember()&&!openJob?rfBtnHtml():""}<button class="iconbtn${loading?" spin":""}" id="refresh" aria-label="${loading?"Refreshing":"Refresh"}"${loading?' aria-busy="true"':""}>${ICON.sync}</button></div></header>
     <main id="main">${loadError?`<div class="banner">${esc(loadError)}</div>`:""}${lockHtml()}${tab==="today"?todayHtml():tab==="hero"?heroHtml():tab==="jobs"?jobsHtml():tab==="study"?studyHtml():moreHtml()}</main>
-    <nav class="tabs" aria-label="Sections">${[["today","Today"]].concat(isMember()?[]:[["jobs","Jobs"]]).concat([["study","Study"]]).concat(D.meta&&D.meta.prep&&gameOn()?[["hero","Hero"]]:[]).concat([["more","More"]]).map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}"${tab===k?' aria-current="page"':""}>${ICON[k]}${l}</button>`).join("")}</nav>
+    <nav class="tabs" aria-label="Sections" style="--n:${tabs.length};--i:${tabI}"><i class="tind" aria-hidden="true"></i>${tabs.map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}"${tab===k?' aria-current="page"':""}>${ICON[k]}${l}</button>`).join("")}</nav>
     ${openJob?jobSheet():""}${openTrack?trackSheet():""}${openPrep?prepSheet():""}`;
-  bindMain();if(keepScroll!=null)scrollTo(0,keepScroll)}
+  bindMain();if(keepScroll!=null)scrollTo(0,keepScroll);
+  if(!stillMotion()){if(firstTime){$("main").classList.add("m-cascade");fxCountUp($("main"))}
+    if(mo)animateScreen(firstTime&&(mo==="next"||mo==="prev")?null:mo,oldSheet,oldTop,oldI,tabI);
+    if(mo==="open")fxCountUp(document.querySelector(".sheet"))}
+  xpWatch()}
 
 /* setup and sign-in */
 function setupHtml(){return `<div class="auth"><img class="logo" src="icon-192.png" alt=""><h1>Connect to your data</h1>
@@ -56,7 +87,7 @@ function bindNewPassword(){$("newpw").onsubmit=async e=>{e.preventDefault();cons
     session.must_change=false;LS.set("session",session);render();load()}
   catch(x){err("Couldn't save it: "+x.message)}finally{if($("npb"))$("npb").disabled=false}}}
 function bindSignIn(){$("signin").onsubmit=async e=>{e.preventDefault();$("sib").disabled=true;$("err").classList.add("hide");
-  try{await authCall("password",{email:$("em").value.trim(),password:$("pw").value});render();load()}
+  try{await authCall("password",{email:$("em").value.trim(),password:$("pw").value});render();if(!stillMotion())$("app").classList.add("m-enter");load()}
   catch(err){$("err").textContent=err instanceof AuthError?err.message:"Can't reach Supabase. Check the connection and the project URL.";$("err").classList.remove("hide")}
   finally{if($("sib"))$("sib").disabled=false}};
   $("reset").onclick=()=>{cfg=null;LS.del("cfg");render()}}
@@ -72,7 +103,7 @@ function filtered(){const q=fQuery.toLowerCase();let js=jobsView();
 function counts(){const js=jobsView(),u=a=>new Set(a.map(simKey)).size;
   return {active:u(js.filter(j=>ACTIVE.includes(j.status)&&!j.closed_at)),due:u(js.filter(j=>j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status))),
     all:u(js),...Object.fromEntries(STATUSES.map(s=>[s,u(js.filter(j=>j.status===s))]))}}
-function jobsHtml(){if(!D.loadedAt&&loading)return `<p class="meta">Loading your jobs…</p>`;
+function jobsHtml(){if(!D.loadedAt&&loading)return skeletonHtml("job",6);
   return `${isMember()?"":`<div class="rfetch" id="rfetch">${rfHtml()}</div>`}<div class="search">${ICON.search}<input class="in" id="q" type="search" placeholder="Search title or company" value="${esc(fQuery)}" aria-label="Search jobs"></div>
   <div id="jobsRes">${jobsResHtml()}</div>`}
 /* everything under the search box: redrawn on its own while you type, so the box keeps its focus and the page stays smooth */
@@ -85,7 +116,7 @@ function jobsResHtml(){const c=counts(),gs=filtered(),shown=gs.slice(0,250);
   ${shown.length?`<p class="hint">Swipe right to save, left to skip. Tap for details.</p><ul class="list">${shown.map(g=>jobCard(g)).join("")}</ul>`
     :`<div class="empty"><b>No jobs here</b>${D.loadedAt?"Try another filter.":"Pull the list with the refresh button."}</div>`}`}
 function jobCard(g){const j=g[0],due=j.follow_up&&j.follow_up<=today()&&ACTIVE.includes(j.status);
-  return `<li class="job" data-id="${j.id}"><div class="act"><span class="l">Skip</span><span class="r">Save</span></div>
+  return `<li class="job${isFresh(j)?" fresh":""}" data-id="${j.id}"><div class="act"><span class="l">Skip</span><span class="r">Save</span></div>
     <div class="face" role="button" tabindex="0" aria-label="${esc(j.title)} at ${esc(j.company)}">${clogo(j.company,44,true)}
     <div><div class="t">${esc(j.title)}</div><div class="s">${esc(j.company)} · ${esc(CITY[j.city]||j.city||"City not stated")}${modeText(j)?" · "+esc(modeText(j)):""}</div>
     <div class="tags">${j.status!=="New"?`<span class="tag ${j.status==="Skipped"||j.status==="Rejected"?"bad":j.status==="Offer"?"ok":"info"}">${esc(j.status)}</span>`:""}

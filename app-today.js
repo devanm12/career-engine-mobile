@@ -123,7 +123,7 @@ function pickCard(P,kind,label,x){if(!x)return "";
     <div class="why">${esc(x.why)}</div>${(()=>{const ls=mobileLinks(x.links).slice(0,3);return ls.length?`<div class="meta" style="font-size:13.5px;margin:-4px 0 10px;overflow-wrap:anywhere">${ls.map(([n,u])=>Today.isHelpLink(x,[n,u])?`<span class="locked">${esc(n)} (after you try)</span>`:`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ")}</div>`:""})()}
     <div class="acts"><button class="btn ${kind==="main"?"primary":""}" data-start="${esc(x.id)}">Start</button>${x.candidate?"":`<button class="btn" data-defer="${esc(x.id)}">Not today</button>`}</div></div>`}
 function todayHtml(){const P=prepData();
-  if(!P)return loading&&!D.loadedAt?`<p class="meta">Loading…</p>`:`<div class="empty"><b>Nothing to plan yet</b>${isMember()?"Pull down to refresh: the study plan loads from the cloud.":"Today arrives with your PC's next sync."}</div>`;
+  if(!P)return loading&&!D.loadedAt?skeletonHtml("card",4):`<div class="empty"><b>Nothing to plan yet</b>${isMember()?"Pull down to refresh: the study plan loads from the cloud.":"Today arrives with your PC's next sync."}</div>`;
   const now=new Date();if(!tMin)tMin=Today.dayMinutes(P,now)||30;
   const r=Today.rank(P,tMin,tEnergy,now),w=r.week,open=openSessionP(P),day=(P.days||{})[today()];
   const h=m=>m>=60?`${Math.floor(m/60)} h${m%60?` ${m%60} min`:""}`:`${m} min`;
@@ -314,8 +314,10 @@ function bindPrepSheet(){const P=prepData();$("close").onclick=closeSheet;
           closeSession(P,{id:rid("s"),aim:t?t.aim:"software",track:t?t.track:$("fTrack").value,task:t?t.id:null,title,started_at:new Date(Date.now()-b.minutes*6e4).toISOString(),timer:false},b)}
         openPrep=null;if(history.state&&history.state.s)history.back();prepDone(s?"Saved.":"Time logged.")}catch(err){toast(err.message)}}}
   else if(openPrep.kind==="review"){const r=P.reviews.find(x=>x.id===openPrep.review),plan=r&&Today.reviewTest(r,today());
-    const done=(outcome,rec)=>{const {days,again}=reviewDone(P,r,outcome,rec);openPrep=null;if(history.state&&history.state.s)history.back();
-      prepDone(again?"Look at the answer now; it comes back once more today.":`Next review in ${days} day${days===1?"":"s"}.`)};
+    const done=(outcome,rec)=>{const {days,again}=reviewDone(P,r,outcome,rec),msg=again?"Look at the answer now; it comes back once more today.":`Next review in ${days} day${days===1?"":"s"}.`;
+      const nx=Today.dueList(P.reviews,today()).find(x=>x.id!==r.id&&x.again!==today());   // more due: the next one slides in
+      if(nx){openPrep={kind:"review",review:nx.id};prepDone(msg);return}
+      openPrep=null;if(history.state&&history.state.s)history.back();prepDone(msg)};
     document.querySelectorAll("[data-rvout]").forEach(b=>b.onclick=()=>{try{done(b.dataset.rvout)}catch(err){toast(err.message)}});
     if(plan&&plan.mode==="quiz"){const sh=$("sheet");
       sh.querySelectorAll(".qzo").forEach(g=>g.onclick=e=>{const b=e.target.closest("[data-opt]");if(!b||b.disabled)return;g.querySelectorAll("[data-opt]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});

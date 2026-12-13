@@ -5877,6 +5877,55 @@
      "It retries the command once",
      "It pauses and waits for input"
     ]
+   },
+   {
+    "id": "p23",
+    "q": "cron runs backup.sh at 02:00 and it fails with 'aws: command not found', though the script works when you run it. Most likely cause?",
+    "o": [
+     "cron's PATH is minimal",
+     "cron runs it as root",
+     "aws needs a terminal",
+     "The clock is wrong"
+    ],
+    "w": "cron jobs get a short PATH; use full paths or set PATH at the top of the crontab."
+   },
+   {
+    "id": "p24",
+    "q": "grep -c error app.log prints 12, but grep -o error app.log | wc -l prints 15. Why the difference?",
+    "o": [
+     "Lines with 2+ matches",
+     "grep -o ignores case",
+     "wc counts each word",
+     "The log grew meanwhile"
+    ],
+    "w": "-c counts matching lines; -o prints every match on its own line."
+   },
+   {
+    "id": "p25",
+    "q": "x=5; (x=7); echo $x prints what?",
+    "a": [
+     "5"
+    ],
+    "w": "Parentheses run a subshell; its changes don't reach the parent."
+   },
+   {
+    "id": "p26",
+    "q": "jq '.items | map(.price) | add' on {\"items\": [{\"price\": 2}, {\"price\": 3}]} prints what?",
+    "a": [
+     "5"
+    ],
+    "w": "map gives [2, 3]; add sums an array of numbers."
+   },
+   {
+    "id": "p27",
+    "q": "You're in tmux on a server and run htop in one pane. Your SSH drops. After you reconnect, how do you get back to htop?",
+    "o": [
+     "tmux attach",
+     "Run htop again",
+     "fg",
+     "ssh -t again"
+    ],
+    "w": "The tmux server kept the session alive; attach reconnects you to it."
    }
   ],
   "fundamentals/distsys": [
@@ -10771,6 +10820,47 @@
      "Only the code layer is rebuilt",
      "Docker refuses to build at all"
     ]
+   },
+   {
+    "id": "p21",
+    "q": "git log --oneline main..feature lists which commits?",
+    "o": [
+     "On feature, not on main",
+     "On main, not on feature",
+     "Every commit of both",
+     "Only those on both"
+    ],
+    "w": "A..B means reachable from B but not from A."
+   },
+   {
+    "id": "p22",
+    "q": "In a Makefile, CFLAGS = -O2 and then CFLAGS += -g. A recipe uses $(CFLAGS). What does it get?",
+    "o": [
+     "-O2 -g",
+     "-g",
+     "-O2",
+     "An error"
+    ],
+    "w": "+= appends to the variable."
+   },
+   {
+    "id": "p23",
+    "q": "Under semantic versioning, the bug-fix release after 3.7.9 is numbered what?",
+    "a": [
+     "3.7.10"
+    ],
+    "w": "Each part is a whole number, not a decimal: 9 is followed by 10."
+   },
+   {
+    "id": "p24",
+    "q": "A teammate's pre-commit hook rejects your commit, but the same commit went through on their machine last week. Most likely why?",
+    "o": [
+     "Hooks are per clone",
+     "Git deletes old hooks",
+     "The hook needs root",
+     "Hooks only run on push"
+    ],
+    "w": "Hooks live in each clone's .git/hooks and aren't shared through the repository, so setups drift."
    }
   ],
   "fundamentals/build": [
