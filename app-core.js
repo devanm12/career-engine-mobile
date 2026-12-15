@@ -64,21 +64,31 @@ async function restAll(path){/* Supabase returns at most 1000 rows per request *
 let D=LS.get("data",{jobs:[],prog:{},meta:{},loadedAt:null});
 let queue=LS.get("queue",[]);          // edits made here, not yet sent to Supabase (offline)
 let loading=false,loadError="";
+/* meta and shared are large (study plan, logos, link previews) and rarely change: ask for each part's time first, then
+   fetch only the parts that changed since this phone's copy. Everything again at least once a day, to be safe. */
+async function changedRows(tbl,have,at){have=have||{};at=at||{};
+  const heads=(await rest(tbl+"?select=key,updated_at"))||[],full=!D.fullAt||Date.now()-D.fullAt>864e5;
+  const want=heads.filter(h=>full||!(h.key in have)||at[h.key]!==h.updated_at).map(h=>h.key);
+  const got=want.length?(await rest(tbl+"?select=key,value,updated_at"+(want.length<heads.length?"&key=in.("+want.map(k=>encodeURIComponent('"'+k+'"')).join(",")+")":"")))||[]:[];
+  const rows={},stamps={};for(const h of heads){if(h.key in have){rows[h.key]=have[h.key];stamps[h.key]=h.updated_at}}
+  for(const g of got){rows[g.key]=g.value;stamps[g.key]=g.updated_at}
+  return {rows,at:stamps,full,fetched:got.length}}
 async function load(){
   if(loading||(session&&session.must_change))return;loading=true;loadError="";render();
   try{
     await flush();
     const [jobs,prog,meta,...prep]=await Promise.all([restAll("jobs?select="+LIST_COLS+"&order=score.desc,found_at.desc"),
-      restAll("study_progress?select=item,status,note,done_at"),rest("meta?select=key,value"),
+      restAll("study_progress?select=item,status,note,done_at"),changedRows("meta",D.meta,D.metaAt),
       ...PREP_T.map(t=>restAll(t+"?select=id,aim,track,data,updated_at,deleted"))]);
     /* who this is: the owner (admin) or a member they added; a member's phone works things out itself from the shared
        content (there's no PC behind it). No members table yet (older setup SQL): the owner. */
     let role="admin",shared=null;
     try{const mr=await rest("members?select=role");role=((mr||[])[0]||{}).role||"admin";
-      if(role==="member")shared=Object.fromEntries(((await rest("shared?select=key,value"))||[]).map(x=>[x.key,x.value]))}
-    catch(e){if(e instanceof AuthError)throw e;role=D.role||"admin";shared=D.shared||null}
-    D={jobs,prog:Object.fromEntries(prog.map(p=>[p.item,p])),meta:Object.fromEntries((meta||[]).map(m=>[m.key,m.value])),loadedAt:new Date().toISOString(),
-       prep:Object.fromEntries(PREP_T.map((t,i)=>[t,Object.fromEntries(prep[i].map(r=>[r.id,r]))])),role,shared};
+      if(role==="member")shared=await changedRows("shared",D.shared,D.sharedAt)}
+    catch(e){if(e instanceof AuthError)throw e;role=D.role||"admin";shared=D.shared?{rows:D.shared,at:D.sharedAt}:null}
+    D={jobs,prog:Object.fromEntries(prog.map(p=>[p.item,p])),meta:meta.rows,metaAt:meta.at,loadedAt:new Date().toISOString(),
+       prep:Object.fromEntries(PREP_T.map((t,i)=>[t,Object.fromEntries(prep[i].map(r=>[r.id,r]))])),role,shared:shared&&shared.rows,sharedAt:shared&&shared.at,
+       fullAt:meta.full?Date.now():D.fullAt};
     await unseal(D);LS.set("data",D);keepData();if(!D.locked)flush().catch(()=>{});
   }catch(e){if(e instanceof AuthError){signOutLocal();return}loadError=navigator.onLine?e.message:"Offline: showing what was last loaded."}
   finally{loading=false;render();if(D.loadedAt&&!isMember())rfLoad().catch(()=>{})}}

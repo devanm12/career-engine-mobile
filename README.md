@@ -11,7 +11,7 @@ the passphrase is never sent anywhere.
 The study search index and the topic-quiz questions ship with the app (curriculum only, nothing of yours), so search
 and quizzes work offline.
 
-Version 1.8.1.
+Version 1.9.0.
 
 Game icons (skill tree and Hero): [game-icons.net](https://game-icons.net), by Lorc, Delapouite, Skoll, HeavenlyDog,
 Seregacthtuf, Caro Asercion, Sbed, Carl Olsen, Cathelineau, Lucas and Willdabeast, under

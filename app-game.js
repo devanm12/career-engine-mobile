@@ -31,10 +31,11 @@ function GT(k,c){const s=GI(k);return s?`<span class="gt ${c||""}">${s}</span>`:
 function COIN(){return GI("ui:coins","coin-i")}
 function heroHtml(){if(!gameOn())return `<div class="empty">${GT("tab:overview","lg off")}<b>The game is off</b>Turn it on under More. It kept counting meanwhile.</div>`;
   const g=gameState();if(!g)return `<div class="empty">${GT("tab:overview","lg off")}<b>Nothing yet</b>${isMember()?"Your hero appears once the study plan has loaded: pull down to refresh.":"Your hero arrives with your PC's next sync."}</div>`;
-  const tabs=`<div class="seg hv" role="group" aria-label="Hero" style="margin-bottom:12px">${[["overview","Hero"],["trips","Trips"],["ladders","Ladders"],["shop","Shop"],["training","Training"]].map(([k,l])=>`<button data-hv="${k}" class="${heroView===k?"on":""}" aria-pressed="${heroView===k}">${GI("tab:"+k)}${l}</button>`).join("")}</div><p class="coin" style="margin:-4px 0 10px">${COIN()} ${g.coins} coins</p>`;
+  const hv=[["overview","Hero"],["trips","Trips"],["ladders","Ladders"],["shop","Shop"],["training","Training"]],hmore=isMember()&&!obFold.hero&&!["ladders","training"].includes(heroView);
+  const tabs=`<div class="seg hv" role="group" aria-label="Hero" style="margin-bottom:12px">${hv.filter(([k])=>!hmore||!["ladders","training"].includes(k)).map(([k,l])=>`<button data-hv="${k}" class="${heroView===k?"on":""}" aria-pressed="${heroView===k}">${GI("tab:"+k)}${l}</button>`).join("")}${isMember()?`<button data-obfold="hero" aria-expanded="${!hmore}">${hmore?"More ▾":"Less ▴"}</button>`:""}</div><p class="coin" style="margin:-4px 0 10px">${COIN()} ${g.coins} coins</p>`;
   if(heroView!=="overview")return tabs+heroSub(g);
   const p=Math.round(100*(g.xp-g.levelXp)/Math.max(1,g.nextXp-g.levelXp)),mx=Math.max(10,...Object.values(g.stats)),na=g.nextAge;
-  return `${tabs}<div class="hero-art">${Game.homeBack(g)}${Game.heroOf(g,150,{mood:heroMood(g),level:g.level})}${Game.moodText(g,heroMood(g))?`<p class="meta hero-mood">${esc(Game.moodText(g,heroMood(g)))}</p>`:""}</div>
+  return `${obTip("hero")}${tabs}<div class="hero-art">${Game.homeBack(g)}${Game.heroOf(g,150,{mood:heroMood(g),level:g.level})}${Game.moodText(g,heroMood(g))?`<p class="meta hero-mood">${esc(Game.moodText(g,heroMood(g)))}</p>`:""}</div>
   <div class="card"><h3>${esc(g.age.title)} · level ${g.level}</h3><div class="xpbar"><i style="--p:${p}%"></i></div><p class="meta" style="margin:0"><span data-count="${g.nextXp-g.xp}">${g.nextXp-g.xp}</span> XP to level ${g.level+1}</p>
     ${na?`<p class="meta" style="margin:6px 0 0">Next age, <b>${esc(na.title)}</b>: level ${na.level}${na.competent?`, ${na.competent} topics Competent (now ${g.competent})`:""}${na.bosses?`, ${na.bosses} boss${na.bosses>1?"es":""}`:""}.</p>`:""}</div>
   <div class="card" style="display:flex;justify-content:space-between;gap:10px"><div><div class="meta">Coins</div><div class="coin" style="font-size:20px">${COIN()} <span data-count="${g.coins}">${g.coins}</span></div></div>
@@ -60,7 +61,7 @@ function questsP(g){const left=2-g.questSwaps;
 function questSaveP(g,acc,swap){const cur=(prepRows("prep_xp").find(r=>r.id==="quests:"+g.questWeek)||{}).data||{};
   const d={accepted:[...new Set([...(cur.accepted||[]),...(acc?[acc]:[])])],swapped:[...new Set([...(cur.swapped||[]),...(swap?[swap]:[])])],at:new Date().toISOString()};
   prepAct(()=>putRow("prep_xp","quests:"+g.questWeek,null,null,d),acc?"Quest accepted.":"Swapped.")}
-function trophiesP(g){return `<div class="card"><h3>Trophies</h3>${Game.trophyShelf(g)}<p class="meta" style="margin:0 0 6px;font-size:13px">Bosses ${g.bossList.filter(b=>b.passed).length} of ${g.bossList.length} · achievements ${g.achievements.filter(a=>a.at).length} of ${g.achievements.length}</p>
+function trophiesP(g){if(isMember())g={...g,achievements:g.achievements.filter(a=>!/^first_(applied|interview)$/.test(a.id))};return `<div class="card"><h3>Trophies</h3>${Game.trophyShelf(g)}<p class="meta" style="margin:0 0 6px;font-size:13px">Bosses ${g.bossList.filter(b=>b.passed).length} of ${g.bossList.length} · achievements ${g.achievements.filter(a=>a.at).length} of ${g.achievements.length}</p>
   <div class="tags">${g.bossList.filter(b=>b.passed).map(b=>`<span class="tag warn">${GI("ui:trophy")} ${esc(b.title)}</span>`).join("")}${g.achievements.map(a=>`<span class="tag ${a.at?"ok":""}" title="${esc(a.how)}">${a.at?GI("ui:medal")+" ":""}${esc(a.title)}</span>`).join("")}</div></div>`}
 function bossFormP(b){return `<div class="card" id="bossForm"><h3>${esc(b.title)}</h3><p style="margin:0 0 6px">${esc(b.task)}</p><p class="meta" style="font-size:13px;margin:0 0 8px">${b.minutes} min limit · AI help up to level ${b.max_ai}. Do it, then log it honestly.</p>
   ${b.criteria.map((c,i)=>`<label class="row2" style="gap:10px"><input type="checkbox" class="check" data-crit="${i}"><span class="grow">${esc(c)}</span></label>`).join("")}
@@ -104,7 +105,7 @@ function mountTreeP(){const el=document.getElementById("stMount");if(!el)return;
     {onTrack:k=>LS.set("treetrack",k),onNames:v=>LS.set("treenames",v),onMode:v=>LS.set("treemode",v),onTrain:stTrainP})}
 function stTrainP(k){const M=D.meta.prep||{},P=prepData(),pv=progView(),have=new Set(P.tasks.filter(x=>!["done","rejected"].includes(x.status)).map(x=>x.item).filter(Boolean));
   const c=((M.train||{})[k]||[]).find(x=>!isDone(pv,x.item)&&!have.has(x.item));
-  if(!c)return toast("Nothing new to train here until your PC syncs again, or everything in it is done.");
+  if(!c)return toast(isMember()?"Nothing new to train here right now, or everything in it is done.":"Nothing new to train here until your PC syncs again, or everything in it is done.");
   const b={};for(const f of ["title","track","topic","item","kind","minutes","difficulty","links"])if(c[f]!=null)b[f]=c[f];
   prepAct(()=>addTask({...b,aim:"software",status:"ready",source:{type:"train",ref:k}}),"Added to your backlog, ready: "+c.title)}
 function bindHero(){mountTreeP();const m=$("main");m.onclick=e=>{if(e.target.closest("#stMount"))return;const v=e.target.closest("[data-hv]");if(v){heroView=v.dataset.hv;LS.set("heroview",heroView);render();return}

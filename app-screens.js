@@ -43,17 +43,24 @@ function render(){const app=$("app");scheduleBadge();
   const tabI=Math.max(0,tabs.findIndex(([k])=>k===tab)),key=screenKey(),mo=screenMotion(lastScreen,key,tabs.map(([k])=>k)),oldI=lastTabI;
   const oldSheet=mo==="close"||mo==="swap"?document.querySelector(".sheet"):null,oldTop=oldSheet?oldSheet.scrollTop:0;
   const firstTime=!!D.loadedAt&&!seenTabs.has(tab)&&!openJob&&!openTrack&&!openPrep;if(D.loadedAt)seenTabs.add(tab);
-  lastScreen=key;lastTabI=tabI;
+  lastScreen=key;lastTabI=tabI;resData();if(openTrack&&isMember()&&!obRow().opened)obSet({opened:true});if(!openTrack)Res.playing=null;Res.hold();
   app.innerHTML=`<header class="top"><div class="row"><h1>${{today:"Today",jobs:"Jobs",study:"Study",hero:"Hero"}[tab]||"More"}</h1>
       ${tab==="jobs"&&!isMember()&&!openJob?rfBtnHtml():""}<button class="iconbtn${loading?" spin":""}" id="refresh" aria-label="${loading?"Refreshing":"Refresh"}"${loading?' aria-busy="true"':""}>${ICON.sync}</button></div></header>
     <main id="main">${loadError?`<div class="banner">${esc(loadError)}</div>`:""}${lockHtml()}${tab==="today"?todayHtml():tab==="hero"?heroHtml():tab==="jobs"?jobsHtml():tab==="study"?studyHtml():moreHtml()}</main>
     <nav class="tabs" aria-label="Sections" style="--n:${tabs.length};--i:${tabI}"><i class="tind" aria-hidden="true"></i>${tabs.map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}"${tab===k?' aria-current="page"':""}>${ICON[k]}${l}</button>`).join("")}</nav>
-    ${openJob?jobSheet():""}${openTrack?trackSheet():""}${openPrep?prepSheet():""}`;
-  bindMain();if(keepScroll!=null)scrollTo(0,keepScroll);
+    ${openJob?jobSheet():""}${openTrack?trackSheet():""}${openPrep?prepSheet():""}${welcomeOn()?welcomeHtml():""}`;
+  Res.restore();bindMain();if(keepScroll!=null)scrollTo(0,keepScroll);
   if(!stillMotion()){if(firstTime){$("main").classList.add("m-cascade");fxCountUp($("main"))}
     if(mo)animateScreen(firstTime&&(mo==="next"||mo==="prev")?null:mo,oldSheet,oldTop,oldI,tabI);
     if(mo==="open")fxCountUp(document.querySelector(".sheet"))}
   xpWatch()}
+
+/* study link previews from the PC (prep/previews.py, sent with the meta): small images, so this phone asks no other
+   site until you press play or open a link. phone/resources.js draws the cards. */
+let resFrom=null;Res.onChange=()=>render();
+function resData(){const raw=D&&D.meta&&D.meta.previews;if(raw===resFrom)return;resFrom=raw;const pv=raw||{};
+  Res.set({videos:Object.fromEntries(Object.entries(pv.videos||{}).map(([u,v])=>[u,Object.assign({},v,{src:v.th||""})])),
+    sites:Object.fromEntries(Object.entries(pv.sites||{}).map(([h,s])=>[h,{n:s.n,k:s.k,src:s.ic||""}]))})}
 
 /* setup and sign-in */
 function setupHtml(){return `<div class="auth"><img class="logo" src="icon-192.png" alt=""><h1>Connect to your data</h1>
@@ -171,8 +178,10 @@ async function loadDesc(id){if(descCache[id]!==undefined)return;try{const r=awai
   if(openJob===id&&$("desc"))$("desc").textContent=descCache[id]||"(none)"}
 
 /* study */
-function studyHtml(){const st=(D.meta||{}).study;if(!st)return `<div class="empty"><b>No study data yet</b>It arrives with the PC's next sync.</div>`;
-  const seg=`<div class="chips" role="group" aria-label="Study views">${D.meta.prep&&gameOn()?`<button class="chip tree" id="goTree">Skill tree →</button>`:""}${[["tracks","Tracks"],["problems","Problems"],["companies","Company prep"]].concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).concat((D.meta.prep||{}).offers?[["offers","Offers"]]:[]).concat(D.meta.news?[["news","News"]]:[]).map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}</div>`;
+function studyHtml(){const st=(D.meta||{}).study;if(!st)return `<div class="empty"><b>No study data yet</b>${isMember()?"Pull down to refresh.":"It arrives with the PC's next sync."}</div>`;
+  const tree=D.meta.prep&&gameOn()?`<button class="chip tree" id="goTree">Skill tree →</button>`:"";
+  const views=[["tracks","Tracks"],["problems","Problems"]].concat(isMember()&&!(st.companies||[]).length?[]:[["companies","Company prep"]]).concat((D.meta.prep||{}).readiness?[["readiness","Readiness"],["questions","Questions"],["projects","Projects"],["stories","Stories"],["interviews","Interviews"],["library","Library"]]:[]).concat((D.meta.prep||{}).offers?[["offers","Offers"]]:[]).concat(D.meta.news?[["news","News"]]:[]);
+  const seg=(studyView==="tracks"&&!sQ?obTip("study"):"")+(obStudyChips(views,tree)||`<div class="chips" role="group" aria-label="Study views">${tree}${views.map(([k,l])=>`<button class="chip ${studyView===k?"on":""}" data-sv="${k}">${l}</button>`).join("")}</div>`);
   const lib={readiness:readinessP,questions:questionsP,projects:projectsP,stories:storiesP,interviews:interviewsP,library:libraryP,news:D.meta.news?newsP:null,offers:(D.meta.prep||{}).offers?offersP:null}[studyView];
   const box=`<input class="in" type="search" id="sSearch" placeholder="Search all study content" aria-label="Search all study content: topics, items, guides and questions" autocomplete="off" value="${esc(sQ)}" style="margin-bottom:12px">`;
   return seg+box+`<div id="sRes">${sQ?sResHtml():lib?lib():studyView==="problems"?problemsHtml(st):studyView==="companies"?companiesHtml(st):tracksHtml(st)}</div>`}
@@ -201,8 +210,8 @@ function trackProgress(t,p,st){let ids=t.topics.flatMap(x=>x.items.map(i=>i.item
   if(t.id==="dsa")ids=ids.concat(st.problems.filter(x=>(x.lists||[]).includes("NeetCode 150")).map(x=>"lc:"+x.slug));
   const done=ids.filter(i=>isDone(p,i)).length;return {done,total:ids.length,pct:ids.length?done/ids.length:0}}
 function tracksHtml(st){const p=progView(),fc=st.for_companies||[];
-  return (fc.length?`<div class="card"><h3>For your companies</h3>${fc.map(c=>`<button class="row2" data-track="${esc(c.track)}" style="width:100%;text-align:left;background:none;border:0;padding:6px 0;color:inherit"><div class="grow"><div>${esc(c.title)}</div><div class="meta">${esc(c.companies.join(", "))} · ${c.jobs} job${c.jobs>1?"s":""} · ${c.done} of ${c.total} done</div></div></button>`).join("")}</div>`:"")+st.tracks.map(t=>{const g=trackProgress(t,p,st);return `<button class="card" data-track="${esc(t.id)}" style="display:block;width:100%;text-align:left">
-    <div style="display:flex;gap:8px"><b style="flex:1">${esc(t.title)}</b><span class="meta">${g.done}/${g.total}</span></div><div class="bar"><i style="--p:${Math.round(g.pct*100)}%"></i></div></button>`}).join("")}
+  return (fc.length?`<div class="card"><h3>For your companies</h3>${fc.map(c=>`<button class="row2" data-track="${esc(c.track)}" style="width:100%;text-align:left;background:none;border:0;padding:6px 0;color:inherit"><div class="grow"><div>${esc(c.title)}</div><div class="meta">${esc(c.companies.join(", "))} · ${c.jobs} job${c.jobs>1?"s":""} · ${c.done} of ${c.total} done</div></div></button>`).join("")}</div>`:"")+st.tracks.map((t,i)=>{const g=trackProgress(t,p,st);return `<button class="card" data-track="${esc(t.id)}" style="display:block;width:100%;text-align:left">
+    <div style="display:flex;gap:8px"><b style="flex:1">${esc(t.title)}${obStartBadge(i)}</b><span class="meta">${g.done}/${g.total}</span></div><div class="bar"><i style="--p:${Math.round(g.pct*100)}%"></i></div></button>`}).join("")}
 /* on a phone: videos and readable pages first; coding sites (LeetCode) are left for the PC */
 const CODING=/(^|\.)(leetcode\.com|hackerrank\.com|codeforces\.com|codechef\.com)$/i;
 function mobileLinks(links){const ok=(links||[]).filter(([,u])=>{try{return !CODING.test(new URL(u).hostname)}catch(e){return false}});
@@ -214,11 +223,11 @@ function trackSheet(){const st=(D.meta||{}).study,t=st&&st.tracks.find(x=>x.id==
   ${t.id==="dsa"?`<p class="meta">Includes the NeetCode 150: tick them under Problems.</p>`:""}
   ${t.topics.map(top=>`<div class="card" data-topic="${esc(top.key||"")}"><h3>${esc(top.title)}${top.mode==="read"?` <span class="tag" title="Knowledge rather than skill: reading or watching moves it on, with a recall check a week later">Reading is enough</span>`:""}${top.stale?` <span class="tag">Due a refresh</span>`:""}</h3>
     ${poolTopics().has(top.key)?`<button class="btn block" style="margin-bottom:8px" data-tquiz="${esc(top.key)}" data-ttitle="${esc(top.title)}">Quiz me: 10 new practice questions</button>`:""}
-    ${(top.watch||[]).length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${top.watch.map(([n,u])=>`<a class="btn" style="justify-content:flex-start;text-align:left;min-height:44px" href="${esc(u)}" target="_blank" rel="noopener">▶ ${esc(n)}</a>`).join("")}</div>`:""}
-    ${top.items.length?top.items.map(it=>{const s=(p[it.item]||{}).status||"not started",ls=mobileLinks(it.links);return `<div class="row2"><div class="grow"><div>${esc(it.title)}${it.minutes?` <span class="meta">· ${it.minutes} min</span>`:""}</div>
-    ${ls.length?`<div class="meta">${ls.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${/youtube\.com|youtu\.be/.test(u)?"▶ ":""}${esc(n)}</a>`).join(" · ")}</div>`
-      :(it.links||[]).length?`<div class="meta">Practice on your PC</div>`:""}${it.guide?Fig.guide(it.guide):""}</div>
-    <select class="in" data-item="${esc(it.item)}" aria-label="Status of ${esc(it.title)}" style="min-height:40px;padding:6px 8px;font-size:14px">${opts.map(o=>`<option ${o===s?"selected":""}>${o}</option>`).join("")}</select></div>`}).join(""):`<p class="meta">Nothing here.</p>`}</div>`).join("")}</main></div>`}
+    ${(top.watch||[]).length?`<div class="res-grid">${top.watch.map(([n,u])=>Res.card(n,u)).join("")}</div>`:""}
+    ${top.items.length?top.items.map(it=>{const s=(p[it.item]||{}).status||"not started",ls=mobileLinks(it.links);return `<div class="row2 ritem"><div class="grow"><div>${esc(it.title)}${it.minutes?` <span class="meta">· ${it.minutes} min</span>`:""}</div>
+    ${!ls.length&&(it.links||[]).length?`<div class="meta">Practice on ${isMember()?"a computer":"your PC"}</div>`:""}${it.guide?Fig.guide(it.guide):""}</div>
+    <select class="in" data-item="${esc(it.item)}" aria-label="Status of ${esc(it.title)}" style="min-height:40px;padding:6px 8px;font-size:14px">${opts.map(o=>`<option ${o===s?"selected":""}>${o}</option>`).join("")}</select>
+    ${ls.length?`<div class="res-list">${ls.map(([n,u])=>Res.card(n,u)).join("")}</div>`:""}</div>`}).join(""):`<p class="meta">Nothing here.</p>`}</div>`).join("")}</main></div>`}
 function problemsHtml(st){const p=progView(),q=pf.q.toLowerCase();let ps=st.problems;
   if(pf.pattern)ps=ps.filter(x=>x.pattern===pf.pattern);
   if(pf.list){const [k,v]=pf.list.split(":");ps=ps.filter(x=>k==="c"?(x.companies||[]).includes(v):(x.lists||[]).includes(v))}
@@ -230,13 +239,17 @@ function problemsHtml(st){const p=progView(),q=pf.q.toLowerCase();let ps=st.prob
       ${st.companies.length?`<optgroup label="Asked at">${st.companies.map(c=>`<option value="c:${esc(c.company)}" ${pf.list==="c:"+c.company?"selected":""}>${esc(c.company)}</option>`).join("")}</optgroup>`:""}</select></div>
   <label class="row2" style="min-height:44px;border:0"><input type="checkbox" class="check" id="po" ${pf.open?"checked":""}><span>Not solved only</span></label>
   <p class="meta">${ps.length} problems · ${ps.filter(x=>isDone(p,"lc:"+x.slug)).length} solved${ps.length>shown.length?` · first ${shown.length} shown`:""}</p>
-  <div class="card" style="padding:4px 14px">${shown.map(x=>{const d=isDone(p,"lc:"+x.slug);return `<label class="row2 problem ${d?"done":""}"><input type="checkbox" class="check" data-prob="${esc(x.slug)}" ${d?"checked":""} aria-label="Solved ${esc(x.title)}">
+  ${(()=>{const row=x=>{const d=isDone(p,"lc:"+x.slug);return `<label class="row2 problem ${d?"done":""}"><input type="checkbox" class="check" data-prob="${esc(x.slug)}" ${d?"checked":""} aria-label="Solved ${esc(x.title)}">
     <div class="grow"><div>${esc(x.title)}</div><div class="meta">${esc(x.difficulty||"")}${x.pattern?" · "+esc(x.pattern):""}${(x.companies||[]).length?" · "+esc(x.companies.slice(0,3).join(", "))+(x.companies.length>3?" +"+(x.companies.length-3):""):""}</div></div>
     ${x.video?`<a class="btn" style="min-height:36px;padding:0 10px" href="${esc(x.video)}" target="_blank" rel="noopener" aria-label="NeetCode video: ${esc(x.title)}">▶ Video</a>`
-      :`<a class="btn" style="min-height:36px;padding:0 10px" href="https://www.youtube.com/results?search_query=${encodeURIComponent("leetcode "+x.title+" explained")}" target="_blank" rel="noopener" aria-label="Search YouTube for ${esc(x.title)}">▶ Search</a>`}</label>`}).join("")||'<p class="meta">No problems match.</p>'}</div>
-  <p class="meta">Videos: NeetCode's explanation of each problem. Problems only on a company's list open a YouTube search instead. Solve them on your PC; tick them here.</p>`}
+      :`<a class="btn" style="min-height:36px;padding:0 10px" href="https://www.youtube.com/results?search_query=${encodeURIComponent("leetcode "+x.title+" explained")}" target="_blank" rel="noopener" aria-label="Search YouTube for ${esc(x.title)}">▶ Search</a>`}</label>`};
+    /* members: grouped by pattern, each group folded, until they search or pick a pattern */
+    if(isMember()&&!q&&!pf.pattern&&ps.length)return obGroups("p",pats.concat([""]).map(pt=>{const xs=ps.filter(x=>(x.pattern||"")===pt);
+      return xs.length&&{k:pt||"other",t:pt||"Other",sub:`${xs.filter(x=>isDone(p,"lc:"+x.slug)).length} of ${xs.length} solved`,body:`<div class="card" style="padding:4px 14px">${xs.map(row).join("")}</div>`}}));
+    return `<div class="card" style="padding:4px 14px">${shown.map(row).join("")||'<p class="meta">No problems match.</p>'}</div>`})()}
+  <p class="meta">Videos: NeetCode's explanation of each problem. Problems only on a company's list open a YouTube search instead. Solve them on ${isMember()?"LeetCode, on a computer":"your PC"}; tick them here.</p>`}
 function companiesHtml(st){const p=progView();
-  if(!st.companies.length)return `<div class="empty"><b>No company lists yet</b>Download them in the Study tab on your PC.</div>`;
+  if(!st.companies.length)return `<div class="empty"><b>No company lists yet</b>${isMember()?"None for you yet.":"Download them in the Study tab on your PC."}</div>`;
   return st.companies.slice().sort((a,b)=>b.jobs-a.jobs).map(c=>{const st2=(D.meta.study.problems||[]).filter(x=>(x.companies||[]).includes(c.company));
     const solved=st2.filter(x=>isDone(p,"lc:"+x.slug)).length,tot=st2.length||c.total;
     return `<button class="card" data-comp="${esc(c.company)}" style="display:block;width:100%;text-align:left"><div style="display:flex;gap:8px"><b style="flex:1">${esc(c.company)}</b><span class="meta">${c.jobs} jobs</span></div>
@@ -244,8 +257,8 @@ function companiesHtml(st){const p=progView();
 
 /* more */
 function moreHtml(){const info=(D.meta||{}).info||{};
-  return `<div class="card"><h3>Signed in</h3><p style="margin:0;overflow-wrap:anywhere">${esc(session.email||"")}</p></div>
-  <div class="card"><h3>Data</h3><p class="meta" style="margin:0 0 4px">Your PC last synced ${esc(info.synced_at?ago(info.synced_at):"never")}. This phone loaded ${esc(D.loadedAt?ago(D.loadedAt):"nothing yet")}.</p>
+  return `${obTip("more")}<div class="card"><h3>Signed in</h3><p style="margin:0;overflow-wrap:anywhere">${esc(session.email||"")}</p></div>${obMoreCard()}
+  <div class="card"><h3>Data</h3><p class="meta" style="margin:0 0 4px">${isMember()?"":`Your PC last synced ${esc(info.synced_at?ago(info.synced_at):"never")}. `}This phone loaded ${esc(D.loadedAt?ago(D.loadedAt):"nothing yet")}.</p>
     <p class="meta" style="margin:0">${queue.length?`${queue.length} edit${queue.length===1?"":"s"} not sent yet (offline): they go up when you're back online.`:isMember()?"Your edits are saved straight to the cloud.":"Your edits are saved straight to the cloud and show on your PC at its next sync."}</p>
     <button class="btn block" id="reload" style="margin-top:10px">Reload from the cloud</button></div>
   <div class="card"><h3>Theme</h3><div class="seg" role="group" aria-label="Theme">${[["system","System"],["dark","Dark"],["light","Light"]].map(([k,l])=>`<button data-theme-set="${k}" class="${theme===k?"on":""}" aria-pressed="${theme===k}">${l}</button>`).join("")}</div>
@@ -253,7 +266,7 @@ function moreHtml(){const info=(D.meta||{}).info||{};
   ${D.meta&&D.meta.prep?`<div class="card"><h3>Game</h3><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" class="check" id="gameOn" ${gameOn()?"checked":""}> Game on</label>
     <label class="field" style="margin-top:8px"><span>Your hero</span><select class="in" id="heroLook"><option value="f" ${gameRow().look==="m"?"":"selected"}>Female</option><option value="m" ${gameRow().look==="m"?"selected":""}>Male</option></select></label>
     <label style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" class="check" id="soundOn" ${Game.sound.on()?"checked":""}> Sound effects (this phone)</label>
-    <p class="meta" style="margin:8px 0 0">Off hides the hero, coins and streaks here and on your PC. It keeps counting meanwhile.</p></div>`:""}
+    <p class="meta" style="margin:8px 0 0">Off hides the hero, coins and streaks${isMember()?"":" here and on your PC"}. It keeps counting meanwhile.</p></div>`:""}
   ${resultsCard()}${jsSettingsCard()}
   ${D.meta&&D.meta.prep?remindersCard():""}
   <div class="card"><h3>Install</h3><p class="meta" style="margin:0">iPhone: Safari → Share → Add to Home Screen. Android: Chrome menu → Install app.</p></div>

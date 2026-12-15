@@ -17,7 +17,7 @@ function remindersCard(){const s=Rem.settings(remSettings()),list=Rem.today(remI
     :remSub?`<p class="meta" style="margin:0 0 8px">This phone gets your reminders.</p><button class="btn block" id="remOff">Stop them on this phone</button>`
     :`<button class="btn primary block" id="remOn">Allow notifications on this phone</button>`;
   return `<div class="card" id="remCard"><h3>Reminders</h3><p class="meta" style="margin:0 0 10px">To help you remember and come back, never to pile up. You choose what, when and how many; nothing in quiet hours.</p>
-    ${Rem.form(s,"in")}<button class="btn block" id="remSave">Save reminder settings</button>
+    ${Rem.form(s,"in",isMember()?["jobs","newjobs","marks"]:[],isMember())}<button class="btn block" id="remSave">Save reminder settings</button>
     <h3 style="margin:16px 0 6px">This phone</h3>${phone}
     <h3 style="margin:16px 0 6px">Today${s.on?"":" (if they were on)"}</h3>${list.length?list.map(r=>`<div class="note"><span class="t"><b>${esc(Rem.when(r,s))}</b> ${esc(r.title)}<br><span class="meta" style="font-size:12.5px">${esc(r.body)}</span></span></div>`).join(""):`<p class="meta" style="margin:0">Nothing today.</p>`}</div>`}
 function bindReminders(){if(!$("remCard"))return;
@@ -50,7 +50,7 @@ function resultsCard(){if(!jsOn())return "";const f=JobSearch.funnel(jobsView(),
     ${a.applied?Object.entries(f.splits).map(([n,rows])=>`<p class="meta" style="margin:10px 0 4px;font-weight:600">${esc(n)}</p>${rows.map(x=>`<div class="meta" style="font-size:13px">${esc(x.key)}: ${x.enough?line(x):`${x.applied} applied (not enough yet: from ${jsSettings().min_split})`}</div>`).join("")}`).join(""):""}
     ${Object.keys(f.rejections).length?`<p class="meta" style="margin:10px 0 4px;font-weight:600">Rejections</p><div class="meta" style="font-size:13px">${Object.entries(f.rejections).map(([k,n])=>`${esc(k)}: ${n}`).join(" · ")}</div>`:""}
     <p class="meta" style="margin:10px 0 0;font-size:13px">${r.enough?`Replies take ${r.median} days (median)${r.slowest&&r.slowest.length?"; slowest: "+r.slowest.map(([c,d])=>`${esc(c)} ${d} d`).join(", "):""}.`:`Time to reply shows from 5 replies (${r.replies||0} so far).`}</p></div>`}
-function jsSettingsCard(){if(!(D.meta&&D.meta.prep))return "";const s=jsSettings();
+function jsSettingsCard(){if(!(D.meta&&D.meta.prep)||isMember())return "";const s=jsSettings();
   const num=(k,l,lo,hi)=>`<label class="lf"><span>${l}</span><input class="in" type="number" min="${lo}" max="${hi}" data-js="${k}" value="${s[k]}" style="width:90px"></label>`;
   return `<div class="card" id="jsCard"><h3>Job search</h3><label style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input type="checkbox" class="check" data-js="on" ${s.on?"checked":""}> Job search additions on</label>
     <p class="meta" style="margin:0 0 10px;font-size:13px">Turn on when you're ready to apply: the apply-today list, the no-reply check, results, freshness and reposted tags, and a follow-up date when you mark a job Applied.</p>

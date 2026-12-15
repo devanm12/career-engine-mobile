@@ -122,28 +122,32 @@ function pickCard(P,kind,label,x){if(!x)return "";
     <div class="tags"><span class="tag">${esc(trackTitle(P,x.track))}</span><span class="tag">${esc(x.kind)}</span><span class="tag">${x.minutes||30} min</span>${x.priority==="high"?'<span class="tag warn">high</span>':""}</div>
     <div class="why">${esc(x.why)}</div>${(()=>{const ls=mobileLinks(x.links).slice(0,3);return ls.length?`<div class="meta" style="font-size:13.5px;margin:-4px 0 10px;overflow-wrap:anywhere">${ls.map(([n,u])=>Today.isHelpLink(x,[n,u])?`<span class="locked">${esc(n)} (after you try)</span>`:`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ")}</div>`:""})()}
     <div class="acts"><button class="btn ${kind==="main"?"primary":""}" data-start="${esc(x.id)}">Start</button>${x.candidate?"":`<button class="btn" data-defer="${esc(x.id)}">Not today</button>`}</div></div>`}
+function sessionCardP(P,open){return open?`<div class="card" id="tSession"><div class="lbl">Working on</div><h3>${esc(open.title)}</h3>${sessionLinksP(P,open)}<div class="clock" id="tClock">${mmss(elapsed(open))}</div>
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tPause">${timerOf(open).pausedAt?"Resume":"Pause"}</button><button class="btn primary" id="tFinish">Finish</button><button class="btn" id="tDrop">Discard</button></div></div>`:""}
+function marksCardP(P){const mk=P.reviews.filter(x=>x.marked&&!x.marked.seen),pend=P.reviews.filter(x=>x.pending);if(!mk.length&&!pend.length)return "";
+    return `<div class="card" id="tMarks">${mk.length?`<h3>Marks are in · ${mk.length}</h3>${mk.map(x=>{const m=x.marked,got=new Set(m.got||[]);
+      return `<div class="mark"><div style="font-weight:600">${esc(x.title)}</div><div class="meta">${got.size} of ${m.of||0} key points · ${esc((P.review_outcomes||{})[m.outcome]||"")}</div>
+        <p class="meta" style="margin:6px 0 4px">${esc(m.q||"")}</p><ul class="mpts">${(m.points||[]).map((t,k)=>`<li class="${got.has(k)?"ok":"bad"}"><span aria-hidden="true">${got.has(k)?"✓":"✗"}</span> ${esc(t)}</li>`).join("")}</ul>
+        ${m.feedback?`<p class="meta" style="margin:4px 0 0">${esc(m.feedback)}</p>`:""}<button class="btn sm" data-markseen="${esc(x.id)}" style="margin-top:8px">OK</button></div>`}).join("")}`:""}
+      ${pend.length?`<h3${mk.length?' style="margin-top:14px"':""}>Waiting for the PC to mark · ${pend.length}</h3>${pend.map(x=>`<div class="note"><span class="t">${esc(x.title)}</span><button class="btn sm" data-selfmark="${esc(x.id)}">Tick it yourself</button></div>`).join("")}`:""}</div>`}
+function reviewsCardP(P){const due=Today.dueList(P.reviews,today());if(!due.length)return "";
+    return `<div class="card" id="tReviews"><h3>Reviews due · ${due.length}</h3>${due.slice(0,6).map(x=>`<div class="note"><span class="tag">${esc(x.kind)}</span>${x.again===today()?'<span class="tag warn">again</span>':""}<span class="t">${esc(x.title)}</span><button class="btn sm" data-review="${esc(x.id)}">Review</button></div>`).join("")}</div>`}
 function todayHtml(){const P=prepData();
   if(!P)return loading&&!D.loadedAt?skeletonHtml("card",4):`<div class="empty"><b>Nothing to plan yet</b>${isMember()?"Pull down to refresh: the study plan loads from the cloud.":"Today arrives with your PC's next sync."}</div>`;
   const now=new Date();if(!tMin)tMin=Today.dayMinutes(P,now)||30;
   const r=Today.rank(P,tMin,tEnergy,now),w=r.week,open=openSessionP(P),day=(P.days||{})[today()];
   const h=m=>m>=60?`${Math.floor(m/60)} h${m%60?` ${m%60} min`:""}`:`${m} min`;
+  if(calmToday())return calmTodayHtml(P,r,w,open,day,h);   /* members: the calm Today (app-onboard.js) */
   return `${heroCardP()}${jsTodayP()}<div class="week"><b>This week</b><span class="meta">${w.sessions} session${w.sessions===1?"":"s"} · ${h(w.minutes)}${w.minutes_goal&&w.minutes_goal[1]?` of ${w.minutes_goal[0]/60}–${w.minutes_goal[1]/60} h`:""}</span>
     ${Object.entries(w.groups).map(([g,v])=>`<span class="tag ${v.done>=v.goal?"ok":""}">${esc(g)} ${v.done} of ${v.goal}</span>`).join("")}${(D.meta.prep||{}).report?`<button class="btn sm" id="tMonth" style="margin-left:auto">This month</button>`:""}</div>
-  ${(()=>{const b=(D.meta.prep||{}).interview;return Today.interviewPrepHtml(b,esc)})()}${targetCardP()}${open?`<div class="card" id="tSession"><div class="lbl">Working on</div><h3>${esc(open.title)}</h3>${sessionLinksP(P,open)}<div class="clock" id="tClock">${mmss(elapsed(open))}</div>
-    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tPause">${timerOf(open).pausedAt?"Resume":"Pause"}</button><button class="btn primary" id="tFinish">Finish</button><button class="btn" id="tDrop">Discard</button></div></div>`:""}
+  ${(()=>{const b=(D.meta.prep||{}).interview;return Today.interviewPrepHtml(b,esc)})()}${targetCardP()}${sessionCardP(P,open)}
   <div class="card"><div class="lbl">Time you have (minutes)</div><div class="seg" role="group" aria-label="Time you have">${[15,20,30,45,60,90].map(m=>`<button data-tmin="${m}" class="${m===tMin?"on":""}" aria-pressed="${m===tMin}">${m}</button>`).join("")}</div>
     <div class="lbl">Energy</div><div class="seg" role="group" aria-label="Energy">${["low","medium","high"].map(e=>`<button data-energy="${e}" class="${e===tEnergy?"on":""}" aria-pressed="${e===tEnergy}">${e[0].toUpperCase()+e.slice(1)}</button>`).join("")}</div>
     <div class="lbl">Today is</div><div class="seg" role="group" aria-label="What kind of day">${Object.entries(P.day_types).map(([k,m])=>`<button data-day="${k}" class="${(day||{}).type===k?"on":""}" aria-pressed="${(day||{}).type===k}">${k[0].toUpperCase()+k.slice(1)}${m?` · ${m}`:""}</button>`).join("")}</div></div>
   ${r.rest?`<div class="card"><b>Rest day.</b> <span class="meta">Nothing is needed today. The lighter task is there if you feel like it.</span></div>`:""}
   ${r.none?`<div class="card"><span class="meta">${esc(r.none.why)}</span></div>`:""}
-  ${(()=>{const mk=P.reviews.filter(x=>x.marked&&!x.marked.seen),pend=P.reviews.filter(x=>x.pending);if(!mk.length&&!pend.length)return "";
-    return `<div class="card" id="tMarks">${mk.length?`<h3>Marks are in · ${mk.length}</h3>${mk.map(x=>{const m=x.marked,got=new Set(m.got||[]);
-      return `<div class="mark"><div style="font-weight:600">${esc(x.title)}</div><div class="meta">${got.size} of ${m.of||0} key points · ${esc((P.review_outcomes||{})[m.outcome]||"")}</div>
-        <p class="meta" style="margin:6px 0 4px">${esc(m.q||"")}</p><ul class="mpts">${(m.points||[]).map((t,k)=>`<li class="${got.has(k)?"ok":"bad"}"><span aria-hidden="true">${got.has(k)?"✓":"✗"}</span> ${esc(t)}</li>`).join("")}</ul>
-        ${m.feedback?`<p class="meta" style="margin:4px 0 0">${esc(m.feedback)}</p>`:""}<button class="btn sm" data-markseen="${esc(x.id)}" style="margin-top:8px">OK</button></div>`}).join("")}`:""}
-      ${pend.length?`<h3${mk.length?' style="margin-top:14px"':""}>Waiting for the PC to mark · ${pend.length}</h3>${pend.map(x=>`<div class="note"><span class="t">${esc(x.title)}</span><button class="btn sm" data-selfmark="${esc(x.id)}">Tick it yourself</button></div>`).join("")}`:""}</div>`})()}
-  ${(()=>{const due=Today.dueList(P.reviews,today());if(!due.length)return "";
-    return `<div class="card" id="tReviews"><h3>Reviews due · ${due.length}</h3>${due.slice(0,6).map(x=>`<div class="note"><span class="tag">${esc(x.kind)}</span>${x.again===today()?'<span class="tag warn">again</span>':""}<span class="t">${esc(x.title)}</span><button class="btn sm" data-review="${esc(x.id)}">Review</button></div>`).join("")}</div>`})()}${quickCardP()}
+  ${marksCardP(P)}
+  ${reviewsCardP(P)}${quickCardP()}
   ${r.rest?"":pickCard(P,"main","Main",r.main)}${pickCard(P,"lighter","Lighter",r.lighter)}${r.rest?"":pickCard(P,"challenge","Challenge (optional)",r.challenge)}
   ${!r.main&&!r.lighter&&!r.none&&!r.rest?`<div class="empty"><b>Nothing to suggest</b>${isMember()?"Add a task, or start an item in Study.":"Add a task, or let your PC sync the roadmap."}</div>`:""}
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><button class="btn" style="flex:1 1 auto" id="tAdd">Add a task</button><button class="btn" style="flex:1 1 auto" id="tLog">Log time</button><button class="btn" style="flex:1 1 auto" id="tBacklog">Backlog</button></div>`}
@@ -193,8 +197,8 @@ function reviewSheet(P){const r=P.reviews.find(x=>x.id===openPrep.review);if(!r)
     ${plan.mode==="quiz"?plan.idx.map(i=>quizItemP(r,i,r.quiz[i])).join("")+`<div id="rvAct"><button class="btn primary block" id="qzCheck">Check answers</button></div>`
       :r.pending?`<div class="card"><p style="margin:0;font-size:16px">${esc(r.pending.q)}</p></div><div class="lbl">Your answer</div><div class="card" style="white-space:pre-wrap">${esc(r.pending.answer)}</div><div id="rvRes"></div>`
       :`<div class="card"><p style="margin:0;font-size:16px">${esc(plan.q)}</p></div>
-        <textarea class="in" id="rvAns" rows="4" maxlength="2000" placeholder="Type your answer to have the PC's AI mark it (optional)" aria-label="Your answer" style="margin-bottom:10px"></textarea>
-        <div id="rvAct"><button class="btn block" id="rvSend" style="margin-bottom:8px">Send to the PC for marking</button><button class="btn primary block" id="rvShow">Tick the key points now</button></div><div id="rvRes"></div>`}</main></div>`;
+        <textarea class="in" id="rvAns" rows="4" maxlength="2000" placeholder="${isMember()?"Type your answer (optional), then tick the points you got":"Type your answer to have the PC's AI mark it (optional)"}" aria-label="Your answer" style="margin-bottom:10px"></textarea>
+        <div id="rvAct">${isMember()?"":`<button class="btn block" id="rvSend" style="margin-bottom:8px">Send to the PC for marking</button>`}<button class="btn primary block" id="rvShow">Tick the key points now</button></div><div id="rvRes"></div>`}</main></div>`;
   return `<div class="sheet" id="sheet" role="dialog" aria-label="Review"><header class="top"><div class="row"><button class="iconbtn" id="close" aria-label="Back">${ICON.back}</button><h1 style="font-size:17px">Review</h1></div></header>
   <main><h2 style="margin:0 0 6px;font-size:19px;line-height:1.3">${esc(r.title)}</h2><p class="meta" style="margin:0 0 12px">${esc(r.kind)}</p>
     <div class="card"><p style="margin:0;font-size:16px">${esc(Today.reviewQuestion(r,today()))}</p>${(r.questions||[]).length>1?`<p class="meta" style="margin:6px 0 0">Test ${Math.min((r.history||[]).filter(h=>!h.retry).length+1,99)} · a different question each time</p>`:""}</div>
@@ -340,7 +344,7 @@ function bindPrepSheet(){const P=prepData();$("close").onclick=closeSheet;
       document.querySelectorAll("[data-pt]").forEach(x=>x.onchange=score);score();
       $("ptSave").onclick=()=>{const g=got();try{done(Today.pointsOutcome(g.length,pts.length),{mode:"open",got:g,of:pts.length,...(ans?{answer:ans}:{})})}catch(err){toast(err.message)}}};
     if(r.pending)showPts();else{$("rvShow").onclick=showPts;
-      $("rvSend").onclick=()=>{const a=$("rvAns").value.trim();if(!a){toast("Type your answer first.");return}
+      if($("rvSend"))$("rvSend").onclick=()=>{const a=$("rvAns").value.trim();if(!a){toast("Type your answer first.");return}
         putReview({...r,pending:{at:new Date().toISOString(),q:plan.q,points:plan.points,answer:a.slice(0,2000)}});openPrep=null;if(history.state&&history.state.s)history.back();
         prepDone("Sent. The PC's AI marks it when it's next on, and you'll get a notification.")}}}}
   else if(openPrep.kind==="add")$("taskForm").onsubmit=e=>{e.preventDefault();const link=$("kLink").value.trim();
